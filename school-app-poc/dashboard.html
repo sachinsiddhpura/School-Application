@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My dashboard</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="d-flex flex-column min-vh-100" data-title="nav.dashboard">
+  <div id="siteNav"></div>
+
+  <main class="page-wrapper flex-grow-1">
+    <div class="container">
+      <h1 class="h3 fw-bold text-primary mb-1" id="welcome"></h1>
+      <p class="text-muted mb-4" data-i18n="dash.chooseSub"></p>
+
+      <h2 class="h5 fw-bold mb-3" data-i18n="dash.chooseTitle"></h2>
+      <div class="row g-4 mb-5">
+        <div class="col-md-4">
+          <div class="card feature-card option-card app-card p-4">
+            <div class="d-flex align-items-center gap-2 mb-3"><span class="app-card-num">1</span><div class="feature-icon mb-0"><i class="bi bi-building-add"></i></div></div>
+            <h3 class="h5" data-i18n="dash.newApp"></h3>
+            <p class="small text-muted" data-i18n="dash.newSub"></p>
+            <div class="fee-box flex-grow-1 mb-3"><div class="small text-muted" data-i18n="dash.fee"></div><div class="fs-5 fw-bold text-primary">₹ <span data-num="25000">25,000</span></div></div>
+            <button type="button" class="btn btn-primary" id="newAppBtn"><span data-i18n="btn.start"></span><i class="bi bi-arrow-right ms-1"></i></button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card feature-card option-card app-card p-4">
+            <div class="d-flex align-items-center gap-2 mb-3"><span class="app-card-num">2</span><div class="feature-icon mb-0"><i class="bi bi-plus-square"></i></div></div>
+            <h3 class="h5" data-i18n="dash.addClass"></h3>
+            <p class="small text-muted" data-i18n="dash.addSub"></p>
+            <div class="fee-box flex-grow-1 mb-3"><div class="small text-muted" data-i18n="dash.fee"></div><div class="fs-5 fw-bold text-primary">₹ <span data-num="5000">5,000</span> <span class="fs-6 fw-semibold" data-i18n="dash.perClass"></span></div></div>
+            <a href="apply.html?type=add_std" class="btn btn-primary"><span data-i18n="btn.start"></span><i class="bi bi-arrow-right ms-1"></i></a>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card feature-card option-card app-card p-4">
+            <div class="d-flex align-items-center gap-2 mb-3"><span class="app-card-num">3</span><div class="feature-icon mb-0"><i class="bi bi-graph-up-arrow"></i></div></div>
+            <h3 class="h5" data-i18n="dash.seqClass"></h3>
+            <p class="small text-muted" data-i18n="dash.seqSub"></p>
+            <div class="fee-box flex-grow-1 mb-3"><div class="small text-muted" data-i18n="dash.fee"></div><div class="fs-5 fw-bold text-primary">₹ <span data-num="5000">5,000</span> <span class="fs-6 fw-semibold" data-i18n="dash.perClass"></span></div></div>
+            <a href="apply.html?type=seq_std" class="btn btn-primary"><span data-i18n="btn.start"></span><i class="bi bi-arrow-right ms-1"></i></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card page-card">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3" data-i18n="dash.myApps"></h2>
+          <div id="myApps"></div>
+          <div class="mt-3" id="storeNote"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+  <script src="vendor/jquery.min.js"></script>
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/core.js"></script>
+  <script>
+    DPE.ready({ role: "applicant" }, function (s) {
+      function render() {
+        $("[data-num]").each(function () { $(this).text(DPE.num(Number($(this).data("num")))); });
+        $("#welcome").text(DPE.t("dash.welcome", { name: s.name }));
+        $("#storeNote").html(DPE.storageNote());
+        var apps = $.grep(DPE.store.db.applications, function (a) { return a.userId === s.id; })
+          .sort(function (a, b) { return (b.updatedAt || "").localeCompare(a.updatedAt || ""); });
+        if (!apps.length) { $("#myApps").html('<p class="text-muted mb-0">' + DPE.esc(DPE.t("dash.none")) + "</p>"); return; }
+        var h = '<div class="table-responsive"><table class="table align-middle"><thead><tr>' +
+          $.map(["col.appNo", "col.type", "col.school", "col.updated", "col.amount", "col.status", "col.action"], function (k) { return "<th>" + DPE.esc(DPE.t(k)) + "</th>"; }).join("") +
+          "</tr></thead><tbody>";
+        $.each(apps, function (_, a) {
+          var id = encodeURIComponent(a.id), act;
+          if (a.status === "draft") act = '<a class="btn btn-sm btn-primary me-1" href="apply.html?id=' + id + '">' + DPE.esc(DPE.t("btn.continue")) + "</a>" + (a.payment ? "" :
+            '<button class="btn btn-sm btn-outline-danger del-app" data-id="' + DPE.esc(a.id) + '">' + DPE.esc(DPE.t("btn.delete")) + "</button>");
+          else if (a.status === "payment_pending") act = '<a class="btn btn-sm btn-warning" href="payment.html?id=' + id + '">' + DPE.esc(DPE.t("btn.pay")) + "</a>";
+          else act = '<a class="btn btn-sm btn-outline-primary" href="application.html?id=' + id + '">' + DPE.esc(DPE.t("btn.view")) + "</a>";
+          h += "<tr><td class='text-nowrap'>" + DPE.esc(a.appNo) + "</td><td>" + DPE.esc(DPE.t("type." + a.type)) + "</td><td>" + DPE.esc((a.data && a.data.school_name) || "—") +
+            "</td><td class='text-nowrap'>" + DPE.esc(DPE.fmtDate(a.updatedAt)) + "</td><td>" + DPE.esc(DPE.num(a.fee || 0)) + "</td><td>" + DPE.statusBadge(a.status) +
+            "</td><td class='text-nowrap'>" + act + "</td></tr>";
+        });
+        $("#myApps").html(h + "</tbody></table></div>");
+      }
+      render();
+      $(document).on("dpe:lang", render);
+
+      /* New Application: pick Std 1 to 5 or 6 to 8, the proposed medium and the proposed school type, then open the form */
+      var NEW = {
+        std: [{ v: "new_1_5", k: "dash.std15" }, { v: "new_6_8", k: "dash.std68" }],
+        medium: [{ v: "gujarati", en: "Gujarati", gu: "ગુજરાતી" }, { v: "hindi", en: "Hindi", gu: "હિન્દી" }, { v: "english", en: "English", gu: "અંગ્રેજી" },
+          { v: "sindhi", en: "Sindhi", gu: "સિંધી" }, { v: "urdu", en: "Urdu", gu: "ઉર્દૂ" }],
+        category: [{ v: "boys", en: "Boys", gu: "કુમાર" }, { v: "girls", en: "Girls", gu: "કન્યા" }, { v: "mixed", en: "Mixed (co-ed)", gu: "મિશ્ર" }]
+      };
+      function choices(name, list) {
+        return '<div class="choice-grid" role="radiogroup">' + $.map(list, function (o) {
+          var id = "nw_" + name + "_" + o.v;
+          return '<input type="radio" class="btn-check" name="nw_' + name + '" id="' + id + '" value="' + o.v + '" autocomplete="off">' +
+            '<label class="btn btn-outline-primary" for="' + id + '">' + DPE.esc(o.k ? DPE.t(o.k) : DPE.L(o)) + "</label>";
+        }).join("") + '</div><div class="small text-danger d-none mt-1 nw-err" data-for="' + name + '">' + DPE.esc(DPE.t("err.required")) + "</div>";
+      }
+      function block(name, key, list) {
+        return '<div class="mb-3"><div class="fw-semibold mb-2">' + DPE.esc(DPE.t(key)) + ' <span class="text-danger">*</span></div>' + choices(name, list) + "</div>";
+      }
+      $(document).on("change", "input[name^=nw_]", function () { $(".nw-err[data-for=" + this.name.slice(3) + "]").addClass("d-none"); });
+      $("#newAppBtn").on("click", function () {
+        DPE.dialog({
+          type: "primary", size: "lg", title: DPE.t("dash.newTitle"), cancel: DPE.t("dlg.cancel"), ok: DPE.t("dash.go"),
+          html: '<p class="small text-muted mb-3">' + DPE.esc(DPE.t("dash.newIntro")) + "</p>",
+          body: block("std", "dash.pickStd", NEW.std) + block("medium", "dash.pickMedium", NEW.medium) + block("category", "dash.pickCategory", NEW.category),
+          validate: function ($m) {
+            var ok = true;
+            $.each(["std", "medium", "category"], function (_, n) {
+              var has = !!$m.find("input[name=nw_" + n + "]:checked").length;
+              $m.find(".nw-err[data-for=" + n + "]").toggleClass("d-none", has);
+              if (!has) ok = false;
+            });
+            return ok;
+          }
+        }).done(function ($m) {
+          function v(n) { return $m.find("input[name=nw_" + n + "]:checked").val(); }
+          window.location.href = "apply.html?type=" + v("std") + "&medium=" + v("medium") + "&category=" + v("category");
+        });
+      });
+      $("#myApps").on("click", ".del-app", function () {
+        var id = $(this).data("id");
+        DPE.confirm({ type: "warning", title: DPE.t("dash.confirmDelete"), html: "", ok: DPE.t("btn.delete"), okClass: "btn-danger" }).done(function () {
+          DPE.store.update(function (db) {
+            db.applications = $.grep(db.applications, function (a) { return !(a.id === id && a.userId === s.id && a.status === "draft" && !a.payment); });
+          }).done(render);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

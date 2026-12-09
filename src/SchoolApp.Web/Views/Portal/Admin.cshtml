@@ -1,0 +1,126 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin console</title>
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/poc-css/style.css">
+</head>
+<body class="d-flex flex-column min-vh-100" data-title="nav.admin">
+  <div id="siteNav"></div>
+
+  <main class="flex-grow-1">
+    <div class="container-fluid py-4">
+      <h1 class="h3 mb-3" id="pageWelcome"></h1>
+
+      <div class="row g-3">
+        <div class="col-md-3 col-lg-2">
+          <div class="card">
+            <div class="list-group list-group-flush" id="adminNav">
+              <button type="button" class="list-group-item list-group-item-action active d-flex align-items-center gap-2" data-panel="panelDistricts">
+                <i class="bi bi-map"></i> Districts</button>
+              <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-panel="panelTalukas">
+                <i class="bi bi-signpost-split"></i> Talukas</button>
+              <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-panel="panelVillages">
+                <i class="bi bi-houses"></i> Villages</button>
+              <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-panel="panelUsers">
+                <i class="bi bi-people"></i> Staff &amp; Users</button>
+              <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-panel="panelRoles">
+                <i class="bi bi-shield-lock"></i> Roles &amp; Access</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-9 col-lg-10">
+          <div id="panelDistricts">
+            <div class="card">
+              <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Districts</span>
+                <button type="button" class="btn btn-sm btn-primary" id="addDistrictBtn"><i class="bi bi-plus-lg me-1"></i>Add district</button>
+              </div>
+              <div class="list-group list-group-flush" id="districtList"></div>
+            </div>
+          </div>
+
+          <div id="panelTalukas" class="d-none">
+            <div class="card">
+              <div class="card-header fw-semibold">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span>Talukas</span>
+                  <button type="button" class="btn btn-sm btn-primary d-none" id="addTalukaBtn"><i class="bi bi-plus-lg me-1"></i>Add taluka</button>
+                </div>
+                <select class="form-select form-select-sm" id="talukaDistrictSelect"><option value="">Choose a district…</option></select>
+              </div>
+              <div class="list-group list-group-flush" id="talukaList"></div>
+            </div>
+          </div>
+
+          <div id="panelVillages" class="d-none">
+            <div class="card">
+              <div class="card-header fw-semibold">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span>Villages</span>
+                  <button type="button" class="btn btn-sm btn-primary d-none" id="addVillageBtn"><i class="bi bi-plus-lg me-1"></i>Add village</button>
+                </div>
+                <div class="row g-2">
+                  <div class="col-sm-6"><select class="form-select form-select-sm" id="villageDistrictSelect"><option value="">Choose a district…</option></select></div>
+                  <div class="col-sm-6"><select class="form-select form-select-sm" id="villageTalukaSelect" disabled><option value="">Choose a taluka…</option></select></div>
+                </div>
+              </div>
+              <div class="list-group list-group-flush" id="villageList"></div>
+            </div>
+          </div>
+
+          <div id="panelUsers" class="d-none">
+            <div class="card">
+              <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Staff accounts</span>
+                <button type="button" class="btn btn-sm btn-primary" id="addUserBtn"><i class="bi bi-plus-lg me-1"></i>Add staff account</button>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                      <tr><th>Name</th><th>Email</th><th>Role</th><th>District</th><th>Office</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody id="userRows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="panelRoles" class="d-none">
+            <div class="card">
+              <div class="card-body">
+                <h5 class="card-title">Roles</h5>
+                <ul>
+                  <li><strong>Applicant</strong> - self-registers; applies for school recognition and tracks their own applications.</li>
+                  <li><strong>Officer</strong> - reviews and decides applications for one district. Assigned a district and an office (DEO or DPEO) under <em>Staff &amp; Users</em>.</li>
+                  <li><strong>Head Office</strong> - reviews applications that have been routed up from district level; not tied to a single district.</li>
+                  <li><strong>Admin</strong> - manages masters (districts/talukas/villages) and staff accounts; does not review applications.</li>
+                </ul>
+                <h5 class="card-title mt-4">Approve / reject rights</h5>
+                <p class="mb-0">An Officer's <strong>district + office assignment</strong> is what grants approve/reject rights for that district's applications - there is no separate permissions matrix. Set or change it any time from the <em>Staff &amp; Users</em> panel's Edit action.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+  <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/js/i18n.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/admin.js" asp-append-version="true"></script>
+</body>
+</html>

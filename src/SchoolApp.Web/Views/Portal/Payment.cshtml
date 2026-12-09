@@ -1,0 +1,32 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment</title>
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/poc-css/style.css">
+</head>
+<body class="d-flex flex-column min-vh-100" data-title="pay.title">
+  <div id="siteNav"></div>
+
+  <main class="page-wrapper flex-grow-1">
+    <div class="container" style="max-width: 880px;">
+      <h1 class="h3 fw-bold text-primary mb-3" data-i18n="pay.title"></h1>
+      <div id="payArea"></div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+  <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/js/i18n.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/payment.js" asp-append-version="true"></script>
+</body>
+</html>

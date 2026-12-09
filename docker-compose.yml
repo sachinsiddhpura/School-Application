@@ -1,0 +1,24 @@
+services:
+  # ASP.NET Core app, run via `dotnet watch` inside the SDK image so no local .NET install is
+  # needed. MySQL itself is NOT containerized - it runs on the host (localhost:3306) and the app
+  # reaches it through host.docker.internal, which Docker Desktop provides automatically.
+  # Documents are stored on local disk under ./data/documents (see
+  # src/SchoolApp.Infrastructure/Storage/LocalFileDocumentStorageService.cs) rather than in a
+  # containerized MinIO, since MinIO's Docker Hub and Quay images both require login as of this
+  # writing. Swap DocumentStorage:Provider to "S3" to target GSDC's real bucket in production.
+  app:
+    image: mcr.microsoft.com/dotnet/sdk:8.0
+    working_dir: /src
+    volumes:
+      - .:/src
+      - nuget-cache:/root/.nuget/packages
+    ports:
+      - "8090:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://0.0.0.0:8080
+      - DOTNET_USE_POLLING_FILE_WATCHER=1
+    command: dotnet watch run --project src/SchoolApp.Web/SchoolApp.Web.csproj --non-interactive --no-launch-profile --urls http://0.0.0.0:8080
+
+volumes:
+  nuget-cache:

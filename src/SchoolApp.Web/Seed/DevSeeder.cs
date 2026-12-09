@@ -1,0 +1,104 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using SchoolApp.Domain;
+using SchoolApp.Domain.Entities;
+using SchoolApp.Infrastructure;
+
+namespace SchoolApp.Web.Seed;
+
+/// <summary>
+/// Seeds roles, the district/taluka/village master and demo accounts - the same accounts and
+/// locations the POC shipped with (its LOC_SEED, carried over verbatim as locations-seed.json),
+/// so the existing README's login list keeps working against the real database. Extend the
+/// location master later from the admin Masters screen.
+/// </summary>
+public static class DevSeeder
+{
+    private record SeedVillage(string En, string Gu);
+    private record SeedTaluka(string En, string Gu, List<SeedVillage> Villages);
+    private record SeedDistrict(string En, string Gu, bool? Corp, List<SeedTaluka> Talukas);
+
+    public static async Task SeedAsync(IServiceProvider sp)
+    {
+        var db = sp.GetRequiredService<AppDbContext>();
+        var env = sp.GetRequiredService<IHostEnvironment>();
+        var roleManager = sp.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
+
+        foreach (var role in Enum.GetNames<AppRole>())
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+                await roleManager.CreateAsync(new IdentityRole<Guid>(role));
+        }
+
+        var districtsByName = new Dictionary<string, District>();
+
+        if (!await db.Districts.AnyAsync())
+        {
+            var path = Path.Combine(env.ContentRootPath, "Seed", "locations-seed.json");
+            var json = await File.ReadAllTextAsync(path);
+            var seedDistricts = JsonSerializer.Deserialize<List<SeedDistrict>>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            }) ?? [];
+
+            foreach (var sd in seedDistricts)
+            {
+                var district = new District
+                {
+                    Id = Guid.NewGuid(),
+                    NameEn = sd.En,
+                    NameGu = sd.Gu,
+                    IsCorporation = sd.Corp ?? false
+                };
+                db.Districts.Add(district);
+                districtsByName[sd.En] = district;
+
+                foreach (var st in sd.Talukas)
+                {
+                    var taluka = new Taluka { Id = Guid.NewGuid(), DistrictId = district.Id, NameEn = st.En, NameGu = st.Gu };
+                    db.Talukas.Add(taluka);
+                    foreach (var sv in st.Villages)
+                        db.Villages.Add(new Village { Id = Guid.NewGuid(), TalukaId = taluka.Id, NameEn = sv.En, NameGu = sv.Gu });
+                }
+            }
+            await db.SaveChangesAsync();
+
+            // A DEO login for every district, and a DPEO login too for non-corporation districts
+            // (schools in a corporation are always Urban/DEO) - matches the POC's convention.
+            foreach (var d in districtsByName.Values)
+            {
+                var slug = new string(d.NameEn.Where(char.IsLetter).ToArray()).ToLowerInvariant();
+                await EnsureUser(userManager, $"deo.{slug}@demo.in", "Officer@123", $"DEO {d.NameEn} (Demo)", AppRole.Officer, d.Id, OfficeType.Deo);
+                if (!d.IsCorporation)
+                    await EnsureUser(userManager, $"dpeo.{slug}@demo.in", "Officer@123", $"DPEO {d.NameEn} (Demo)", AppRole.Officer, d.Id, OfficeType.Dpeo);
+            }
+        }
+
+        await EnsureUser(userManager, "admin@demo.in", "Admin@123", "Administrator (Demo)", AppRole.Admin, null, null);
+        await EnsureUser(userManager, "headoffice@demo.in", "Head@123", "Director of Primary Education (Demo)", AppRole.HeadOffice, null, null);
+        await EnsureUser(userManager, "officer@demo.in", "Officer@123", "District Education Officer (Demo)", AppRole.Officer, null, null);
+        await EnsureUser(userManager, "applicant@demo.in", "Applicant@123", "Rameshbhai Patel", AppRole.Applicant, null, null);
+    }
+
+    private static async Task EnsureUser(UserManager<ApplicationUser> users, string email, string password,
+        string fullName, AppRole role, Guid? districtId, OfficeType? office)
+    {
+        if (await users.FindByEmailAsync(email) is not null) return;
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = fullName,
+            Role = role,
+            DistrictId = districtId,
+            OfficeType = office
+        };
+        var result = await users.CreateAsync(user, password);
+        if (result.Succeeded)
+            await users.AddToRoleAsync(user, role.ToString());
+    }
+}

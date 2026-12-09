@@ -1,0 +1,157 @@
+﻿@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home</title>
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/poc-css/style.css">
+</head>
+<body class="d-flex flex-column min-vh-100 home-onepage" data-title="nav.home">
+  <div id="siteNav"></div>
+
+  <main class="home-main flex-grow-1 d-flex align-items-center">
+    <div class="container">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6 d-none d-lg-block">
+          <div class="home-art">
+            <span class="badge rounded-pill bg-white text-primary border mb-2 px-3 py-2" data-i18n="home.badge"></span>
+            <h1 class="home-title" data-i18n="home.title"></h1>
+            <p class="home-lead" data-i18n="home.lead"></p>
+            <img src="/img/school-illustration.svg" alt="" class="home-illustration">
+            <div class="home-types">
+              <span><i class="bi bi-building-add"></i><span data-i18n="type.new_1_5"></span></span>
+              <span><i class="bi bi-buildings"></i><span data-i18n="type.new_6_8"></span></span>
+              <span><i class="bi bi-plus-square"></i><span data-i18n="dash.addStd"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card auth-card home-auth">
+            <div class="card-body">
+              <div class="auth-switch" role="tablist">
+                <button type="button" class="active" data-tab="login" data-i18n="auth.tabLogin"></button>
+                <button type="button" data-tab="register" data-i18n="auth.tabRegister"></button>
+              </div>
+              <div id="formAlert"></div>
+              <div class="home-pane" data-pane="login">
+                <h2 class="auth-title" data-i18n="auth.loginTitle"></h2>
+                <p class="auth-sub" data-i18n="auth.loginSub"></p>
+                <form id="loginForm" novalidate>
+                  <div class="mb-3 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="loginEmail" class="form-label"><span data-i18n="f.email"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-person"></i><input type="email" id="loginEmail" class="form-control" placeholder="you@example.com" autocomplete="username"></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="mb-2 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="loginPassword" class="form-label"><span data-i18n="f.password"></span> <span class="text-danger">*</span></label><a href="#" id="forgotLink" class="small fw-semibold" data-i18n="login.forgot"></a></div>
+                    <div class="input-icon"><i class="bi bi-key"></i><input type="password" id="loginPassword" class="form-control" autocomplete="current-password"><button class="btn password-toggle" type="button" data-target="loginPassword" aria-label="Show password"><i class="bi bi-eye"></i></button></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="rememberMe">
+                    <label class="form-check-label" for="rememberMe" data-i18n="f.remember"></label>
+                  </div>
+                  <button type="submit" class="btn btn-primary w-100 auth-btn"><span data-i18n="auth.signIn"></span><i class="bi bi-arrow-right ms-2"></i></button>
+                  <p class="text-center mt-3 mb-0"><span data-i18n="auth.noAccount"></span> <a href="#register" class="fw-semibold"><span data-i18n="auth.registerNow"></span> <i class="bi bi-arrow-right"></i></a></p>
+                  <div class="auth-or"><span data-i18n="auth.or"></span></div>
+                  <details class="demo-box">
+                    <summary><span><i class="bi bi-stars me-2"></i><span data-i18n="auth.demoBox"></span></span><span class="demo-exp"><span data-i18n="auth.expand"></span> <i class="bi bi-chevron-down"></i></span></summary>
+                    <div class="demo-list">
+                      <button type="button" class="demo-fill" data-email="deo.ahmedabad@demo.in" data-pw="Officer@123"><i class="bi bi-person-badge"></i><span><strong data-i18n="auth.demoOfficer"></strong><small>deo.ahmedabad@demo.in &middot; Officer@123</small></span></button>
+                      <button type="button" class="demo-fill" data-email="dpeo.ahmedabad@demo.in" data-pw="Officer@123"><i class="bi bi-person-badge"></i><span><strong data-i18n="auth.demoDpeo"></strong><small>dpeo.ahmedabad@demo.in &middot; Officer@123</small></span></button>
+                      <button type="button" class="demo-fill" data-email="headoffice@demo.in" data-pw="Head@123"><i class="bi bi-bank"></i><span><strong data-i18n="auth.demoHead"></strong><small>headoffice@demo.in &middot; Head@123</small></span></button>
+                      <button type="button" class="demo-fill" data-email="admin@demo.in" data-pw="Admin@123"><i class="bi bi-gear"></i><span><strong data-i18n="auth.demoAdmin"></strong><small>admin@demo.in &middot; Admin@123</small></span></button>
+                    </div>
+                  </details>
+                </form>
+              </div>
+              <div class="home-pane d-none" data-pane="register">
+                <h2 class="auth-title" data-i18n="auth.regTitle"></h2>
+                <p class="auth-sub" data-i18n="auth.regSub"></p>
+                <form id="registerForm" novalidate>
+                  <div class="row g-3">
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="fullName" class="form-label"><span data-i18n="f.fullName"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-person"></i><input type="text" id="fullName" class="form-control" autocomplete="name"></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="trustName" class="form-label"><span data-i18n="auth.trust"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-building"></i><input type="text" id="trustName" class="form-control" autocomplete="organization"></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="email" class="form-label"><span data-i18n="f.email"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-envelope"></i><input type="email" id="email" class="form-control" placeholder="you@example.com" autocomplete="email"></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="mobile" class="form-label"><span data-i18n="f.mobile"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-phone"></i><input type="tel" id="mobile" class="form-control" data-i18n-ph="ph.mobile" maxlength="10" inputmode="numeric" autocomplete="tel-national"></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="district" class="form-label"><span data-i18n="f.district"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-geo-alt"></i><select id="district" class="form-select"></select></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="password" class="form-label"><span data-i18n="f.password"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-key"></i><input type="password" id="password" class="form-control" data-i18n-ph="ph.password" autocomplete="new-password"><button class="btn password-toggle" type="button" data-target="password" aria-label="Show password"><i class="bi bi-eye"></i></button></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 field">
+                    <div class="d-flex justify-content-between align-items-baseline"><label for="confirmPassword" class="form-label"><span data-i18n="f.confirm"></span> <span class="text-danger">*</span></label></div>
+                    <div class="input-icon"><i class="bi bi-key"></i><input type="password" id="confirmPassword" class="form-control" data-i18n-ph="ph.confirm" autocomplete="new-password"><button class="btn password-toggle" type="button" data-target="confirmPassword" aria-label="Show password"><i class="bi bi-eye"></i></button></div>
+                    <div class="invalid-feedback"></div>
+                  </div>
+                  <div class="col-sm-6 d-flex flex-column justify-content-end"><div class="small text-muted mb-1" data-i18n="auth.pwRule"></div><div class="strength-bar" id="strengthBar"><span></span></div></div>
+                  <div class="col-12 field">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="terms">
+                      <label class="form-check-label" for="terms" data-i18n="f.terms"></label>
+                      <div class="invalid-feedback"></div>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <button type="submit" class="btn btn-primary w-100 auth-btn"><span data-i18n="btn.register"></span><i class="bi bi-arrow-right ms-2"></i></button>
+                    <p class="text-center mt-2 mb-0"><span data-i18n="auth.haveAccount"></span> <a href="#login" class="fw-semibold"><span data-i18n="auth.loginNow"></span> <i class="bi bi-arrow-right"></i></a></p>
+                  </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+  <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/js/i18n.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/auth.js" asp-append-version="true"></script>
+  <script>
+    (function ($) {
+      function show(tab) {
+        tab = tab === "register" ? "register" : "login";
+        $(".auth-switch button").each(function () { $(this).toggleClass("active", $(this).data("tab") === tab); });
+        $(".home-pane").each(function () { $(this).toggleClass("d-none", $(this).data("pane") !== tab); });
+      }
+      $(document).on("click", ".auth-switch button", function () { show($(this).data("tab")); });
+      $(document).on("click", "a[href='#register'], a[href='#login']", function (e) { e.preventDefault(); show($(this).attr("href").slice(1)); });
+      $(document).on("click", ".demo-fill", function () { $("#loginEmail").val($(this).data("email")).trigger("change"); $("#loginPassword").val($(this).data("pw")); $(".demo-box").prop("open", false); $("#loginForm button[type=submit]").trigger("focus"); });
+      $(window).on("hashchange", function () { show(location.hash.slice(1)); });
+      $(function () { show(DPE.qs("tab") || location.hash.slice(1)); });
+    })(jQuery);
+  </script>
+</body>
+</html>

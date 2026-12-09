@@ -1,0 +1,9 @@
+bin/
+obj/
+*.user
+.vs/
+
+# Holds the real MySQL password and JWT signing key - never commit it, use the .example file.
+src/SchoolApp.Web/appsettings.Development.json
+
+data/documents/

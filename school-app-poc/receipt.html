@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fee receipt</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="cert-body" data-title="rc.title">
+  <div class="cert-toolbar no-print">
+    <div class="container d-flex flex-wrap gap-2 justify-content-between align-items-center py-2">
+      <a id="backLink" href="index.html" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i><span data-i18n="view.back"></span></a>
+      <strong class="text-white" data-i18n="rc.title"></strong>
+      <button class="btn btn-sm btn-light text-primary fw-semibold" onclick="window.print()"><i class="bi bi-printer me-1"></i><span data-i18n="cert.print"></span></button>
+    </div>
+  </div>
+  <main id="rcArea" class="cert-wrap"></main>
+
+  <script src="vendor/jquery.min.js"></script>
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/receipt.js"></script>
+  <script>
+    DPE.ready(function (s) {
+      var id = DPE.qs("id");
+      if (!s) { window.location.href = "index.html?tab=login&next=" + encodeURIComponent("receipt.html?id=" + id); return; }
+      var me = DPE.store.getUser(s.id) || {};
+      function render() {
+        var a = DPE.store.getApp(id);
+        var ok = a && a.payment && (s.role === "applicant" ? a.userId === s.id : s.role === "officer" ? DPE.officerSees(me, a) || me.district === a.data.district : true);
+        $("#backLink").attr("href", a && ok ? "application.html?id=" + encodeURIComponent(a.id) : DPE.homeFor(s.role));
+        if (!ok) { $("#rcArea").html('<div class="container py-5"><div class="alert alert-warning">' + DPE.esc(DPE.t("view.notPaid")) + "</div></div>"); return; }
+        document.title = DPE.t("rc.title") + " - " + a.appNo;
+        $("#rcArea").html(DPE_RECEIPT.html(a));
+      }
+      render();
+      $(document).on("dpe:lang", render);
+    });
+  </script>
+</body>
+</html>

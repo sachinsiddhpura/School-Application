@@ -1,0 +1,17 @@
+{
+  "ConnectionStrings": {
+    "Default": "server=host.docker.internal;port=3306;database=school_app;user=root;password=CHANGE_ME;TreatTinyAsBoolean=true"
+  },
+  "Jwt": {
+    "Issuer": "SchoolApp",
+    "Audience": "SchoolApp",
+    "SigningKey": "CHANGE_ME_AT_LEAST_32_CHARACTERS_LONG",
+    "AccessTokenMinutes": 120
+  },
+  "DocumentStorage": {
+    "Provider": "Local",
+    "RootPath": "/src/data/documents",
+    "PublicBaseUrl": "http://localhost:8090",
+    "SigningKey": "CHANGE_ME_AT_LEAST_32_CHARACTERS_LONG"
+  }
+}

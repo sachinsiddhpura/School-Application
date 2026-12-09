@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Officer dashboard</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="d-flex flex-column min-vh-100" data-title="off.title">
+  <div id="siteNav"></div>
+
+  <main class="page-wrapper flex-grow-1">
+    <div class="container">
+      <div class="row g-3 mb-4" id="stats"></div>
+
+      <div class="card page-card">
+        <div class="card-body p-4">
+          <div class="row g-2 mb-3">
+            <div class="col-md-3"><select id="fStatus" class="form-select"></select></div>
+            <div class="col-md-4"><select id="fType" class="form-select"></select></div>
+            <div class="col-md-5"><input id="fSearch" type="search" class="form-control" data-i18n-ph="off.search"></div>
+          </div>
+          <div id="appTable"></div>
+          <div class="mt-3" id="storeNote"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+  <script src="vendor/jquery.min.js"></script>
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/core.js"></script>
+  <script>
+    DPE.ready({ role: "officer" }, function (s) {
+      var T = DPE.t, E = DPE.esc;
+      var me = DPE.store.getUser(s.id) || {};
+      function mine(a) { return DPE.officerSees(me, a); }
+      function dStatus(a) { return a.decision ? a.decision.status : "submitted"; }
+      function isTransferred(a) { return !!(a.transfers && a.transfers.length); }
+      /* new from the applicant, or received from another office */
+      function sourceBadge(a) {
+        if (!isTransferred(a)) return '<span class="badge rounded-pill text-bg-light border mt-1"><i class="bi bi-inbox me-1"></i>' + E(T("off.fromApplicant")) + "</span>";
+        var t = a.transfers[a.transfers.length - 1];
+        return '<span class="badge rounded-pill text-bg-warning mt-1" title="' + E(t.remarks || "") + '"><i class="bi bi-arrow-left-right me-1"></i>' +
+          E(T("off.transferredFrom", { office: DPE.L(DPE.OFFICES[t.from.office]), district: districtName(t.from.district) })) + "</span>";
+      }
+      var fStatus = "submitted", fType = "", q = "";
+
+      function districtName(v) {
+        return DPE.loc.dName(v) || "—";
+      }
+
+      function render() {
+        var apps = $.grep(DPE.store.db.applications, function (a) { return a.status !== "draft" && a.status !== "payment_pending" && mine(a); });
+        var count = function (st) { return $.grep(apps, function (a) { return dStatus(a) === st; }).length; };
+        var cards = [["off.total", apps.length, "primary", "bi-inbox", ""], ["off.pending", count("submitted"), "warning", "bi-hourglass-split", "submitted"],
+          ["off.approved", count("approved"), "success", "bi-check-circle", "approved"], ["off.rejected", count("rejected"), "danger", "bi-x-circle", "rejected"],
+          ["off.transferred", $.grep(apps, isTransferred).length, "info", "bi-arrow-left-right", "transferred"]];
+        // each card is a button: click it to list those applications
+        $("#stats").html($.map(cards, function (c) {
+          return '<div class="col-6 col-lg"><button type="button" class="card stat-card ho-card accent-' + c[2] + ' w-100 h-100 text-start' + (c[4] === fStatus ? " active" : "") + '" data-st="' + c[4] + '"><div class="card-body d-flex align-items-center gap-3">' +
+            '<div class="stat-icon text-' + c[2] + '"><i class="bi ' + c[3] + '"></i></div><div><div class="stat-num">' + E(DPE.num(c[1])) + "</div>" +
+            '<div class="small fw-semibold ho-card-label">' + E(T(c[0])) + "</div></div></div></button></div>";
+        }).join(""));
+
+        $("#fStatus").html($.map([["", "off.all"], ["submitted", "status.submitted"], ["approved", "status.approved"], ["rejected", "status.rejected"], ["transferred", "off.transferred"]], function (o) {
+          return '<option value="' + o[0] + '"' + (o[0] === fStatus ? " selected" : "") + ">" + E(T(o[1])) + "</option>";
+        }).join(""));
+        $("#fType").html('<option value="">' + E(T("off.all")) + "</option>" + $.map(["new_1_5", "new_6_8", "add_std", "seq_std"], function (t) {
+          return '<option value="' + t + '"' + (t === fType ? " selected" : "") + ">" + E(T("type." + t)) + "</option>";
+        }).join(""));
+        $("#storeNote").html(DPE.storageNote());
+
+        var list = $.grep(apps, function (a) {
+          if (fStatus === "transferred" ? !isTransferred(a) : fStatus && dStatus(a) !== fStatus) return false;
+          if (fType && a.type !== fType) return false;
+          if (q) {
+            var hay = [a.appNo, a.data.school_name, a.data.trust_name].join(" ").toLowerCase();
+            if (hay.indexOf(q) < 0) return false;
+          }
+          return true;
+        }).sort(function (a, b) { return (b.submittedAt || "").localeCompare(a.submittedAt || ""); });
+
+        if (!list.length) { $("#appTable").html('<p class="text-muted mb-0">' + E(T("off.none")) + "</p>"); return; }
+        var h = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          $.map(["col.appNo", "col.type", "col.school", "col.applicant", "col.district", "col.submitted", "col.amount", "col.status"], function (k) { return "<th>" + E(T(k)) + "</th>"; }).join("") +
+          "</tr></thead><tbody>";
+        $.each(list, function (_, a) {
+          h += "<tr><td class='text-nowrap'><a class='app-link' href='application.html?id=" + encodeURIComponent(a.id) + "'>" + E(a.appNo) + "<i class='bi bi-box-arrow-up-right ms-1 small'></i></a></td><td>" + E(T("type." + a.type)) + "</td><td>" + E(a.data.school_name || "—") + "</td><td>" + E(a.data.trust_name || "—") +
+            "</td><td>" + E(districtName(a.data.district)) + "</td><td class='text-nowrap'>" + E(DPE.fmtDate(a.submittedAt)) + "</td><td>" + E(DPE.num(a.fee)) + "</td><td>" + DPE.statusBadge(a.status) + "<br>" + sourceBadge(a) + "</td></tr>";
+        });
+        $("#appTable").html(h + "</tbody></table></div>");
+      }
+
+      $("#fStatus").on("change", function () { fStatus = this.value; render(); });
+      $("#stats").on("click", "[data-st]", function () { fStatus = String($(this).data("st") || ""); render(); $("html, body").animate({ scrollTop: $("#appTable").offset().top - 140 }, 200); });
+      $("#fType").on("change", function () { fType = this.value; render(); });
+      $("#fSearch").on("input", function () { q = $.trim(this.value).toLowerCase(); render(); });
+      $(document).on("dpe:lang", render);
+      render();
+    });
+  </script>
+</body>
+</html>

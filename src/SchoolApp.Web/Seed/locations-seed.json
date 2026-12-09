@@ -1,0 +1,1473 @@
+[
+  {
+    "en": "Ahmedabad",
+    "gu": "Ahmedabad",
+    "talukas": [
+      {
+        "en": "Ahmedabad City",
+        "gu": "Ahmedabad City",
+        "villages": []
+      },
+      {
+        "en": "Bavla",
+        "gu": "Bavla",
+        "villages": []
+      },
+      {
+        "en": "Daskroi",
+        "gu": "Daskroi",
+        "villages": []
+      },
+      {
+        "en": "Detroj-Rampura",
+        "gu": "Detroj-Rampura",
+        "villages": []
+      },
+      {
+        "en": "Dhandhuka",
+        "gu": "Dhandhuka",
+        "villages": []
+      },
+      {
+        "en": "Dholera",
+        "gu": "Dholera",
+        "villages": []
+      },
+      {
+        "en": "Dholka",
+        "gu": "Dholka",
+        "villages": []
+      },
+      {
+        "en": "Mandal",
+        "gu": "Mandal",
+        "villages": []
+      },
+      {
+        "en": "Sanand",
+        "gu": "Sanand",
+        "villages": []
+      },
+      {
+        "en": "Viramgam",
+        "gu": "Viramgam",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Amreli",
+    "gu": "Amreli",
+    "talukas": [
+      {
+        "en": "Amreli",
+        "gu": "Amreli",
+        "villages": []
+      },
+      {
+        "en": "Babra",
+        "gu": "Babra",
+        "villages": []
+      },
+      {
+        "en": "Bagasara",
+        "gu": "Bagasara",
+        "villages": []
+      },
+      {
+        "en": "Dhari",
+        "gu": "Dhari",
+        "villages": []
+      },
+      {
+        "en": "Jafrabad",
+        "gu": "Jafrabad",
+        "villages": []
+      },
+      {
+        "en": "Khambha",
+        "gu": "Khambha",
+        "villages": []
+      },
+      {
+        "en": "Kunkavav Vadia",
+        "gu": "Kunkavav Vadia",
+        "villages": []
+      },
+      {
+        "en": "Lathi",
+        "gu": "Lathi",
+        "villages": []
+      },
+      {
+        "en": "Lilia",
+        "gu": "Lilia",
+        "villages": []
+      },
+      {
+        "en": "Rajula",
+        "gu": "Rajula",
+        "villages": []
+      },
+      {
+        "en": "Savarkundla",
+        "gu": "Savarkundla",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Anand",
+    "gu": "Anand",
+    "talukas": [
+      {
+        "en": "Anand",
+        "gu": "Anand",
+        "villages": []
+      },
+      {
+        "en": "Anklav",
+        "gu": "Anklav",
+        "villages": []
+      },
+      {
+        "en": "Borsad",
+        "gu": "Borsad",
+        "villages": []
+      },
+      {
+        "en": "Khambhat",
+        "gu": "Khambhat",
+        "villages": []
+      },
+      {
+        "en": "Petlad",
+        "gu": "Petlad",
+        "villages": []
+      },
+      {
+        "en": "Sojitra",
+        "gu": "Sojitra",
+        "villages": []
+      },
+      {
+        "en": "Tarapur",
+        "gu": "Tarapur",
+        "villages": []
+      },
+      {
+        "en": "Umreth",
+        "gu": "Umreth",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Aravalli",
+    "gu": "Aravalli",
+    "talukas": [
+      {
+        "en": "Bayad",
+        "gu": "Bayad",
+        "villages": []
+      },
+      {
+        "en": "Bhiloda",
+        "gu": "Bhiloda",
+        "villages": []
+      },
+      {
+        "en": "Dhansura",
+        "gu": "Dhansura",
+        "villages": []
+      },
+      {
+        "en": "Malpur",
+        "gu": "Malpur",
+        "villages": []
+      },
+      {
+        "en": "Meghraj",
+        "gu": "Meghraj",
+        "villages": []
+      },
+      {
+        "en": "Modasa",
+        "gu": "Modasa",
+        "villages": []
+      },
+      {
+        "en": "Sathamba",
+        "gu": "Sathamba",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Banaskantha",
+    "gu": "Banaskantha",
+    "talukas": [
+      {
+        "en": "Amirgadh",
+        "gu": "Amirgadh",
+        "villages": []
+      },
+      {
+        "en": "Dhanera",
+        "gu": "Dhanera",
+        "villages": []
+      },
+      {
+        "en": "Deesa",
+        "gu": "Deesa",
+        "villages": []
+      },
+      {
+        "en": "Danta",
+        "gu": "Danta",
+        "villages": []
+      },
+      {
+        "en": "Dantiwada",
+        "gu": "Dantiwada",
+        "villages": []
+      },
+      {
+        "en": "Palanpur",
+        "gu": "Palanpur",
+        "villages": []
+      },
+      {
+        "en": "Vadgam",
+        "gu": "Vadgam",
+        "villages": []
+      },
+      {
+        "en": "Kankrej",
+        "gu": "Kankrej",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Bharuch",
+    "gu": "Bharuch",
+    "talukas": [
+      {
+        "en": "Bharuch",
+        "gu": "Bharuch",
+        "villages": []
+      },
+      {
+        "en": "Amod",
+        "gu": "Amod",
+        "villages": []
+      },
+      {
+        "en": "Ankleshwar",
+        "gu": "Ankleshwar",
+        "villages": []
+      },
+      {
+        "en": "Hansot",
+        "gu": "Hansot",
+        "villages": []
+      },
+      {
+        "en": "Jambusar",
+        "gu": "Jambusar",
+        "villages": []
+      },
+      {
+        "en": "Jhagadia",
+        "gu": "Jhagadia",
+        "villages": []
+      },
+      {
+        "en": "Netrang",
+        "gu": "Netrang",
+        "villages": []
+      },
+      {
+        "en": "Vagra",
+        "gu": "Vagra",
+        "villages": []
+      },
+      {
+        "en": "Valia",
+        "gu": "Valia",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Bhavnagar",
+    "gu": "Bhavnagar",
+    "talukas": [
+      {
+        "en": "Bhavnagar",
+        "gu": "Bhavnagar",
+        "villages": []
+      },
+      {
+        "en": "Gariadhar",
+        "gu": "Gariadhar",
+        "villages": []
+      },
+      {
+        "en": "Ghogha",
+        "gu": "Ghogha",
+        "villages": []
+      },
+      {
+        "en": "Jesar",
+        "gu": "Jesar",
+        "villages": []
+      },
+      {
+        "en": "Mahuva",
+        "gu": "Mahuva",
+        "villages": []
+      },
+      {
+        "en": "Palitana",
+        "gu": "Palitana",
+        "villages": []
+      },
+      {
+        "en": "Sihor",
+        "gu": "Sihor",
+        "villages": []
+      },
+      {
+        "en": "Talaja",
+        "gu": "Talaja",
+        "villages": []
+      },
+      {
+        "en": "Umrala",
+        "gu": "Umrala",
+        "villages": []
+      },
+      {
+        "en": "Vallabhipur",
+        "gu": "Vallabhipur",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Botad",
+    "gu": "Botad",
+    "talukas": [
+      {
+        "en": "Botad",
+        "gu": "Botad",
+        "villages": []
+      },
+      {
+        "en": "Barwala",
+        "gu": "Barwala",
+        "villages": []
+      },
+      {
+        "en": "Gadhada",
+        "gu": "Gadhada",
+        "villages": []
+      },
+      {
+        "en": "Ranpur",
+        "gu": "Ranpur",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Chhota Udaipur",
+    "gu": "Chhota Udaipur",
+    "talukas": [
+      {
+        "en": "Chhota Udaipur",
+        "gu": "Chhota Udaipur",
+        "villages": []
+      },
+      {
+        "en": "Bodeli",
+        "gu": "Bodeli",
+        "villages": []
+      },
+      {
+        "en": "Jetpur Pavi",
+        "gu": "Jetpur Pavi",
+        "villages": []
+      },
+      {
+        "en": "Kavant",
+        "gu": "Kavant",
+        "villages": []
+      },
+      {
+        "en": "Nasvadi",
+        "gu": "Nasvadi",
+        "villages": []
+      },
+      {
+        "en": "Sankheda",
+        "gu": "Sankheda",
+        "villages": []
+      },
+      {
+        "en": "Kadwal",
+        "gu": "Kadwal",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Dahod",
+    "gu": "Dahod",
+    "talukas": [
+      {
+        "en": "Dahod",
+        "gu": "Dahod",
+        "villages": []
+      },
+      {
+        "en": "Devgadh Baria",
+        "gu": "Devgadh Baria",
+        "villages": []
+      },
+      {
+        "en": "Dhanpur",
+        "gu": "Dhanpur",
+        "villages": []
+      },
+      {
+        "en": "Fatepura",
+        "gu": "Fatepura",
+        "villages": []
+      },
+      {
+        "en": "Garbada",
+        "gu": "Garbada",
+        "villages": []
+      },
+      {
+        "en": "Limkheda",
+        "gu": "Limkheda",
+        "villages": []
+      },
+      {
+        "en": "Sanjeli",
+        "gu": "Sanjeli",
+        "villages": []
+      },
+      {
+        "en": "Jhalod",
+        "gu": "Jhalod",
+        "villages": []
+      },
+      {
+        "en": "Singvad",
+        "gu": "Singvad",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Dang",
+    "gu": "Dang",
+    "talukas": [
+      {
+        "en": "Ahwa",
+        "gu": "Ahwa",
+        "villages": []
+      },
+      {
+        "en": "Subir",
+        "gu": "Subir",
+        "villages": []
+      },
+      {
+        "en": "Waghai",
+        "gu": "Waghai",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Devbhoomi Dwarka",
+    "gu": "Devbhoomi Dwarka",
+    "talukas": [
+      {
+        "en": "Bhanvad",
+        "gu": "Bhanvad",
+        "villages": []
+      },
+      {
+        "en": "Kalyanpur",
+        "gu": "Kalyanpur",
+        "villages": []
+      },
+      {
+        "en": "Khambhalia",
+        "gu": "Khambhalia",
+        "villages": []
+      },
+      {
+        "en": "Okhamandal",
+        "gu": "Okhamandal",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Gandhinagar",
+    "gu": "Gandhinagar",
+    "talukas": [
+      {
+        "en": "Gandhinagar",
+        "gu": "Gandhinagar",
+        "villages": []
+      },
+      {
+        "en": "Dehgam",
+        "gu": "Dehgam",
+        "villages": []
+      },
+      {
+        "en": "Kalol",
+        "gu": "Kalol",
+        "villages": []
+      },
+      {
+        "en": "Mansa",
+        "gu": "Mansa",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Gir Somnath",
+    "gu": "Gir Somnath",
+    "talukas": [
+      {
+        "en": "Gir-Gadhada",
+        "gu": "Gir-Gadhada",
+        "villages": []
+      },
+      {
+        "en": "Kodinar",
+        "gu": "Kodinar",
+        "villages": []
+      },
+      {
+        "en": "Sutrapada",
+        "gu": "Sutrapada",
+        "villages": []
+      },
+      {
+        "en": "Talala",
+        "gu": "Talala",
+        "villages": []
+      },
+      {
+        "en": "Una",
+        "gu": "Una",
+        "villages": []
+      },
+      {
+        "en": "Veraval",
+        "gu": "Veraval",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Jamnagar",
+    "gu": "Jamnagar",
+    "talukas": [
+      {
+        "en": "Jamnagar",
+        "gu": "Jamnagar",
+        "villages": []
+      },
+      {
+        "en": "Dhrol",
+        "gu": "Dhrol",
+        "villages": []
+      },
+      {
+        "en": "Jamjodhpur",
+        "gu": "Jamjodhpur",
+        "villages": []
+      },
+      {
+        "en": "Jodiya",
+        "gu": "Jodiya",
+        "villages": []
+      },
+      {
+        "en": "Kalavad",
+        "gu": "Kalavad",
+        "villages": []
+      },
+      {
+        "en": "Lalpur",
+        "gu": "Lalpur",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Junagadh",
+    "gu": "Junagadh",
+    "talukas": [
+      {
+        "en": "Junagadh City",
+        "gu": "Junagadh City",
+        "villages": []
+      },
+      {
+        "en": "Bhesana",
+        "gu": "Bhesana",
+        "villages": []
+      },
+      {
+        "en": "Junagadh Rural",
+        "gu": "Junagadh Rural",
+        "villages": []
+      },
+      {
+        "en": "Keshod",
+        "gu": "Keshod",
+        "villages": []
+      },
+      {
+        "en": "Malia",
+        "gu": "Malia",
+        "villages": []
+      },
+      {
+        "en": "Manavadar",
+        "gu": "Manavadar",
+        "villages": []
+      },
+      {
+        "en": "Mangrol",
+        "gu": "Mangrol",
+        "villages": []
+      },
+      {
+        "en": "Mendarda",
+        "gu": "Mendarda",
+        "villages": []
+      },
+      {
+        "en": "Vanthali",
+        "gu": "Vanthali",
+        "villages": []
+      },
+      {
+        "en": "Visavadar",
+        "gu": "Visavadar",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Kheda",
+    "gu": "Kheda",
+    "talukas": [
+      {
+        "en": "Kheda",
+        "gu": "Kheda",
+        "villages": []
+      },
+      {
+        "en": "Galteshwar",
+        "gu": "Galteshwar",
+        "villages": []
+      },
+      {
+        "en": "Kapadvanj",
+        "gu": "Kapadvanj",
+        "villages": []
+      },
+      {
+        "en": "Kathlal",
+        "gu": "Kathlal",
+        "villages": []
+      },
+      {
+        "en": "Mahudha",
+        "gu": "Mahudha",
+        "villages": []
+      },
+      {
+        "en": "Matar",
+        "gu": "Matar",
+        "villages": []
+      },
+      {
+        "en": "Mehmedabad",
+        "gu": "Mehmedabad",
+        "villages": []
+      },
+      {
+        "en": "Nadiad",
+        "gu": "Nadiad",
+        "villages": []
+      },
+      {
+        "en": "Thasra",
+        "gu": "Thasra",
+        "villages": []
+      },
+      {
+        "en": "Vaso",
+        "gu": "Vaso",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Kutch",
+    "gu": "Kutch",
+    "talukas": [
+      {
+        "en": "Abdasa",
+        "gu": "Abdasa",
+        "villages": []
+      },
+      {
+        "en": "Anjar",
+        "gu": "Anjar",
+        "villages": []
+      },
+      {
+        "en": "Bhachau",
+        "gu": "Bhachau",
+        "villages": []
+      },
+      {
+        "en": "Bhuj",
+        "gu": "Bhuj",
+        "villages": []
+      },
+      {
+        "en": "Gandhidham",
+        "gu": "Gandhidham",
+        "villages": []
+      },
+      {
+        "en": "Lakhpat",
+        "gu": "Lakhpat",
+        "villages": []
+      },
+      {
+        "en": "Mandvi",
+        "gu": "Mandvi",
+        "villages": []
+      },
+      {
+        "en": "Mundra",
+        "gu": "Mundra",
+        "villages": []
+      },
+      {
+        "en": "Nakhatrana",
+        "gu": "Nakhatrana",
+        "villages": []
+      },
+      {
+        "en": "Rapar",
+        "gu": "Rapar",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Mahisagar",
+    "gu": "Mahisagar",
+    "talukas": [
+      {
+        "en": "Balasinor",
+        "gu": "Balasinor",
+        "villages": []
+      },
+      {
+        "en": "Kadana",
+        "gu": "Kadana",
+        "villages": []
+      },
+      {
+        "en": "Khanpur",
+        "gu": "Khanpur",
+        "villages": []
+      },
+      {
+        "en": "Lunawada",
+        "gu": "Lunawada",
+        "villages": []
+      },
+      {
+        "en": "Santrampur",
+        "gu": "Santrampur",
+        "villages": []
+      },
+      {
+        "en": "Virpur",
+        "gu": "Virpur",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Mehsana",
+    "gu": "Mehsana",
+    "talukas": [
+      {
+        "en": "Mehsana",
+        "gu": "Mehsana",
+        "villages": []
+      },
+      {
+        "en": "Becharaji",
+        "gu": "Becharaji",
+        "villages": []
+      },
+      {
+        "en": "Jotana",
+        "gu": "Jotana",
+        "villages": []
+      },
+      {
+        "en": "Kadi",
+        "gu": "Kadi",
+        "villages": []
+      },
+      {
+        "en": "Kheralu",
+        "gu": "Kheralu",
+        "villages": []
+      },
+      {
+        "en": "Satlasana",
+        "gu": "Satlasana",
+        "villages": []
+      },
+      {
+        "en": "Unjha",
+        "gu": "Unjha",
+        "villages": []
+      },
+      {
+        "en": "Vadnagar",
+        "gu": "Vadnagar",
+        "villages": []
+      },
+      {
+        "en": "Vijapur",
+        "gu": "Vijapur",
+        "villages": []
+      },
+      {
+        "en": "Visnagar",
+        "gu": "Visnagar",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Morbi",
+    "gu": "Morbi",
+    "talukas": [
+      {
+        "en": "Halvad",
+        "gu": "Halvad",
+        "villages": []
+      },
+      {
+        "en": "Maliya",
+        "gu": "Maliya",
+        "villages": []
+      },
+      {
+        "en": "Morbi",
+        "gu": "Morbi",
+        "villages": []
+      },
+      {
+        "en": "Tankara",
+        "gu": "Tankara",
+        "villages": []
+      },
+      {
+        "en": "Wankaner",
+        "gu": "Wankaner",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Narmada",
+    "gu": "Narmada",
+    "talukas": [
+      {
+        "en": "Dediapada",
+        "gu": "Dediapada",
+        "villages": []
+      },
+      {
+        "en": "Garudeshwar",
+        "gu": "Garudeshwar",
+        "villages": []
+      },
+      {
+        "en": "Nandod",
+        "gu": "Nandod",
+        "villages": []
+      },
+      {
+        "en": "Sagbara",
+        "gu": "Sagbara",
+        "villages": []
+      },
+      {
+        "en": "Tilakwada",
+        "gu": "Tilakwada",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Navsari",
+    "gu": "Navsari",
+    "talukas": [
+      {
+        "en": "Navsari",
+        "gu": "Navsari",
+        "villages": []
+      },
+      {
+        "en": "Vansda",
+        "gu": "Vansda",
+        "villages": []
+      },
+      {
+        "en": "Chikhli",
+        "gu": "Chikhli",
+        "villages": []
+      },
+      {
+        "en": "Gandevi",
+        "gu": "Gandevi",
+        "villages": []
+      },
+      {
+        "en": "Jalalpore",
+        "gu": "Jalalpore",
+        "villages": []
+      },
+      {
+        "en": "Khergam",
+        "gu": "Khergam",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Panchmahal",
+    "gu": "Panchmahal",
+    "talukas": [
+      {
+        "en": "Ghoghamba",
+        "gu": "Ghoghamba",
+        "villages": []
+      },
+      {
+        "en": "Godhra",
+        "gu": "Godhra",
+        "villages": []
+      },
+      {
+        "en": "Halol",
+        "gu": "Halol",
+        "villages": []
+      },
+      {
+        "en": "Jambughoda",
+        "gu": "Jambughoda",
+        "villages": []
+      },
+      {
+        "en": "Kalol",
+        "gu": "Kalol",
+        "villages": []
+      },
+      {
+        "en": "Morwa Hadaf",
+        "gu": "Morwa Hadaf",
+        "villages": []
+      },
+      {
+        "en": "Shehera",
+        "gu": "Shehera",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Patan",
+    "gu": "Patan",
+    "talukas": [
+      {
+        "en": "Patan",
+        "gu": "Patan",
+        "villages": []
+      },
+      {
+        "en": "Chanasma",
+        "gu": "Chanasma",
+        "villages": []
+      },
+      {
+        "en": "Harij",
+        "gu": "Harij",
+        "villages": []
+      },
+      {
+        "en": "Radhanpur",
+        "gu": "Radhanpur",
+        "villages": []
+      },
+      {
+        "en": "Sami",
+        "gu": "Sami",
+        "villages": []
+      },
+      {
+        "en": "Santalpur",
+        "gu": "Santalpur",
+        "villages": []
+      },
+      {
+        "en": "Sidhpur",
+        "gu": "Sidhpur",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Porbandar",
+    "gu": "Porbandar",
+    "talukas": [
+      {
+        "en": "Porbandar",
+        "gu": "Porbandar",
+        "villages": []
+      },
+      {
+        "en": "Kutiyana",
+        "gu": "Kutiyana",
+        "villages": []
+      },
+      {
+        "en": "Ranavav",
+        "gu": "Ranavav",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Rajkot",
+    "gu": "Rajkot",
+    "talukas": [
+      {
+        "en": "Rajkot",
+        "gu": "Rajkot",
+        "villages": []
+      },
+      {
+        "en": "Dhoraji",
+        "gu": "Dhoraji",
+        "villages": []
+      },
+      {
+        "en": "Gondal",
+        "gu": "Gondal",
+        "villages": []
+      },
+      {
+        "en": "Jamkandorna",
+        "gu": "Jamkandorna",
+        "villages": []
+      },
+      {
+        "en": "Jasdan",
+        "gu": "Jasdan",
+        "villages": []
+      },
+      {
+        "en": "Jetpur",
+        "gu": "Jetpur",
+        "villages": []
+      },
+      {
+        "en": "Kotda Sangani",
+        "gu": "Kotda Sangani",
+        "villages": []
+      },
+      {
+        "en": "Lodhika",
+        "gu": "Lodhika",
+        "villages": []
+      },
+      {
+        "en": "Paddhari",
+        "gu": "Paddhari",
+        "villages": []
+      },
+      {
+        "en": "Upleta",
+        "gu": "Upleta",
+        "villages": []
+      },
+      {
+        "en": "Vinchhiya",
+        "gu": "Vinchhiya",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Sabarkantha",
+    "gu": "Sabarkantha",
+    "talukas": [
+      {
+        "en": "Himatnagar",
+        "gu": "Himatnagar",
+        "villages": []
+      },
+      {
+        "en": "Idar",
+        "gu": "Idar",
+        "villages": []
+      },
+      {
+        "en": "Khedbrahma",
+        "gu": "Khedbrahma",
+        "villages": []
+      },
+      {
+        "en": "Poshina",
+        "gu": "Poshina",
+        "villages": []
+      },
+      {
+        "en": "Prantij",
+        "gu": "Prantij",
+        "villages": []
+      },
+      {
+        "en": "Talod",
+        "gu": "Talod",
+        "villages": []
+      },
+      {
+        "en": "Vadali",
+        "gu": "Vadali",
+        "villages": []
+      },
+      {
+        "en": "Vijaynagar",
+        "gu": "Vijaynagar",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Surat",
+    "gu": "Surat",
+    "talukas": [
+      {
+        "en": "Surat City",
+        "gu": "Surat City",
+        "villages": []
+      },
+      {
+        "en": "Bardoli",
+        "gu": "Bardoli",
+        "villages": []
+      },
+      {
+        "en": "Choryasi",
+        "gu": "Choryasi",
+        "villages": []
+      },
+      {
+        "en": "Kamrej",
+        "gu": "Kamrej",
+        "villages": []
+      },
+      {
+        "en": "Mandvi",
+        "gu": "Mandvi",
+        "villages": []
+      },
+      {
+        "en": "Mangrol",
+        "gu": "Mangrol",
+        "villages": []
+      },
+      {
+        "en": "Olpad",
+        "gu": "Olpad",
+        "villages": []
+      },
+      {
+        "en": "Palsana",
+        "gu": "Palsana",
+        "villages": []
+      },
+      {
+        "en": "Umarpada",
+        "gu": "Umarpada",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Surendranagar",
+    "gu": "Surendranagar",
+    "talukas": [
+      {
+        "en": "Chotila",
+        "gu": "Chotila",
+        "villages": []
+      },
+      {
+        "en": "Chuda",
+        "gu": "Chuda",
+        "villages": []
+      },
+      {
+        "en": "Dasada",
+        "gu": "Dasada",
+        "villages": []
+      },
+      {
+        "en": "Dhrangadhra",
+        "gu": "Dhrangadhra",
+        "villages": []
+      },
+      {
+        "en": "Lakhtar",
+        "gu": "Lakhtar",
+        "villages": []
+      },
+      {
+        "en": "Limbdi",
+        "gu": "Limbdi",
+        "villages": []
+      },
+      {
+        "en": "Muli",
+        "gu": "Muli",
+        "villages": []
+      },
+      {
+        "en": "Sayla",
+        "gu": "Sayla",
+        "villages": []
+      },
+      {
+        "en": "Thangadh",
+        "gu": "Thangadh",
+        "villages": []
+      },
+      {
+        "en": "Wadhwan",
+        "gu": "Wadhwan",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Tapi",
+    "gu": "Tapi",
+    "talukas": [
+      {
+        "en": "Nizar",
+        "gu": "Nizar",
+        "villages": []
+      },
+      {
+        "en": "Songadh",
+        "gu": "Songadh",
+        "villages": []
+      },
+      {
+        "en": "Uchhal",
+        "gu": "Uchhal",
+        "villages": []
+      },
+      {
+        "en": "Valod",
+        "gu": "Valod",
+        "villages": []
+      },
+      {
+        "en": "Vyara",
+        "gu": "Vyara",
+        "villages": []
+      },
+      {
+        "en": "Kukarmunda",
+        "gu": "Kukarmunda",
+        "villages": []
+      },
+      {
+        "en": "Dolvan",
+        "gu": "Dolvan",
+        "villages": []
+      }
+    ]
+  },
+  {
+    "en": "Vadodara",
+    "gu": "Vadodara",
+    "talukas": [
+      {
+        "en": "Vadodara City",
+        "gu": "Vadodara City",
+        "villages": []
+      },
+      {
+        "en": "Dabhoi",
+        "gu": "Dabhoi",
+        "villages": []
+      },
+      {
+        "en": "Karjan",
+        "gu": "Karjan",
+        "villages": []
+      },
+      {
+        "en": "Padra",
+        "gu": "Padra",
+        "villages": []
+      },
+      {
+        "en": "Savli",
+        "gu": "Savli",
+        "villages": []
+      },
+      {
+        "en": "Sinor",
+        "gu": "Sinor",
+        "villages": []
+      },
+      {
+        "en": "Waghodia",
+        "gu": "Waghodia",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Valsad",
+    "gu": "Valsad",
+    "talukas": [
+      {
+        "en": "Valsad",
+        "gu": "Valsad",
+        "villages": []
+      },
+      {
+        "en": "Dharampur",
+        "gu": "Dharampur",
+        "villages": []
+      },
+      {
+        "en": "Kaprada",
+        "gu": "Kaprada",
+        "villages": []
+      },
+      {
+        "en": "Pardi",
+        "gu": "Pardi",
+        "villages": []
+      },
+      {
+        "en": "Umbergaon",
+        "gu": "Umbergaon",
+        "villages": []
+      },
+      {
+        "en": "Vapi",
+        "gu": "Vapi",
+        "villages": []
+      }
+    ],
+    "corp": true
+  },
+  {
+    "en": "Vav-Tharad",
+    "gu": "Vav-Tharad",
+    "talukas": [
+      {
+        "en": "Bhabhar",
+        "gu": "Bhabhar",
+        "villages": []
+      },
+      {
+        "en": "Deodar",
+        "gu": "Deodar",
+        "villages": []
+      },
+      {
+        "en": "Rah",
+        "gu": "Rah",
+        "villages": []
+      },
+      {
+        "en": "Lakhani",
+        "gu": "Lakhani",
+        "villages": []
+      },
+      {
+        "en": "Suigam",
+        "gu": "Suigam",
+        "villages": []
+      },
+      {
+        "en": "Tharad",
+        "gu": "Tharad",
+        "villages": []
+      },
+      {
+        "en": "Vav",
+        "gu": "Vav",
+        "villages": []
+      }
+    ]
+  }
+]

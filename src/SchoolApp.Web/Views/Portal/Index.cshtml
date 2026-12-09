@@ -1,0 +1,57 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard</title>
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/poc-css/style.css">
+</head>
+<body class="d-flex flex-column min-vh-100" data-title="nav.dashboard">
+  <div id="siteNav"></div>
+
+  <main class="flex-grow-1">
+    <div class="container py-4">
+      <h1 class="h3 mb-1" id="pageWelcome"></h1>
+      <p class="text-muted" id="pageSub" data-i18n="dash.chooseSub"></p>
+
+      <div id="newAppCards" class="row g-3 mb-4 d-none"></div>
+
+      <div class="card">
+        <div class="card-header fw-semibold" id="listTitle" data-i18n="dash.myApps"></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th data-i18n="col.appNo"></th>
+                  <th data-i18n="col.school"></th>
+                  <th data-i18n="col.type"></th>
+                  <th data-i18n="col.district"></th>
+                  <th data-i18n="col.status"></th>
+                  <th data-i18n="col.submitted"></th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="appRows"></tbody>
+            </table>
+          </div>
+          <div id="emptyState" class="text-center text-muted py-4 d-none" data-i18n="dash.none"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+  <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/js/i18n.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/dashboard.js" asp-append-version="true"></script>
+</body>
+</html>

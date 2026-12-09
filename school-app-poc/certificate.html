@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order / certificate</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="cert-body" data-title="cert.docs">
+  <div class="cert-toolbar no-print">
+    <div class="container d-flex flex-wrap gap-2 justify-content-between align-items-center py-2">
+      <a id="backLink" href="index.html" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i><span data-i18n="view.back"></span></a>
+      <strong id="docTitle" class="text-white"></strong>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-light text-primary fw-semibold" onclick="window.print()"><i class="bi bi-printer me-1"></i><span data-i18n="cert.print"></span></button>
+      </div>
+    </div>
+  </div>
+  <main id="certArea" class="cert-wrap"></main>
+
+  <script src="vendor/jquery.min.js"></script>
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/forms.js"></script>
+  <script src="js/certificates.js"></script>
+  <script>
+    DPE.ready(function (s) {
+      var id = DPE.qs("id"), kind = DPE.qs("doc") === "appeal" ? "appeal" : "district";
+      if (!s) { window.location.href = "index.html?tab=login&next=" + encodeURIComponent("certificate.html?id=" + id + "&doc=" + kind); return; }
+      var me = DPE.store.getUser(s.id) || {};
+      DPE.useLang("gu"); // orders and certificates are always issued in Gujarati
+      function render() {
+        var a = DPE.store.getApp(id);
+        var ok = a && (s.role === "applicant" ? a.userId === s.id : s.role === "headoffice" || s.role === "admin" || (s.role === "officer" && (DPE.officerSees(me, a) || me.district === a.data.district)));
+        $("#backLink").attr("href", a ? "application.html?id=" + encodeURIComponent(a.id) : DPE.homeFor(s.role));
+        var html = ok ? DPE_CERTS.render(a, kind, DPE.store.db.users) : "";
+        if (!html) { $("#certArea").html('<div class="container py-5"><div class="alert alert-warning">' + DPE.esc(DPE.t("cert.none")) + "</div></div>"); return; }
+        $("#docTitle").text(DPE_CERTS.docTitle(a, kind));
+        document.title = DPE_CERTS.docTitle(a, kind) + " - " + a.appNo;
+        $("#certArea").html(html);
+      }
+      render();
+    });
+  </script>
+</body>
+</html>
