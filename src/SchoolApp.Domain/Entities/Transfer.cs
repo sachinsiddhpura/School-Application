@@ -1,6 +1,6 @@
 namespace SchoolApp.Domain.Entities;
 
-/// <summary>A transfer of an application to another district's DEO/DPEO office.</summary>
+/// <summary>A transfer of an application to another district's office.</summary>
 public class Transfer
 {
     public Guid Id { get; set; }
@@ -9,9 +9,9 @@ public class Transfer
     public SchoolApplication? Application { get; set; }
 
     public Guid FromDistrictId { get; set; }
-    public OfficeType FromOffice { get; set; }
+    public string FromOfficeCode { get; set; } = string.Empty;
     public Guid ToDistrictId { get; set; }
-    public OfficeType ToOffice { get; set; }
+    public string ToOfficeCode { get; set; } = string.Empty;
 
     public string Reason { get; set; } = string.Empty;
     public Guid TransferredByUserId { get; set; }

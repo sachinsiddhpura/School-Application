@@ -29,4 +29,10 @@ public class PortalController : Controller
 
     [Route("/application")]
     public IActionResult Application() => View("Application");
+
+    [Route("/certificate")]
+    public IActionResult Certificate() => View("Certificate");
+
+    [Route("/receipt")]
+    public IActionResult Receipt() => View("Receipt");
 }

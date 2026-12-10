@@ -17,11 +17,7 @@ public static class CurrentUserExtensions
         return v is null ? null : Guid.Parse(v);
     }
 
-    public static OfficeType? Office(this ClaimsPrincipal user)
-    {
-        var v = user.FindFirstValue("office");
-        return v is null ? null : Enum.Parse<OfficeType>(v);
-    }
+    public static string? OfficeCode(this ClaimsPrincipal user) => user.FindFirstValue("office");
 
     public static string Name(this ClaimsPrincipal user) => user.FindFirstValue("name") ?? "";
 }

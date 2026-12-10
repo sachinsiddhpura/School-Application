@@ -4,7 +4,7 @@ namespace SchoolApp.Domain.Entities;
 
 /// <summary>
 /// Extends Identity's user with the portal-specific profile fields. Officers are scoped to one
-/// district + office (DEO/DPEO); head office and admin see across all districts.
+/// district + office; head office and admin see across all districts.
 /// </summary>
 public class ApplicationUser : IdentityUser<Guid>
 {
@@ -13,7 +13,8 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public Guid? DistrictId { get; set; }
     public District? District { get; set; }
-    public OfficeType? OfficeType { get; set; }
+    /// <summary>The stable Code of a MasterOption of type Office - see OfficeRoutingRule.</summary>
+    public string? OfficeCode { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

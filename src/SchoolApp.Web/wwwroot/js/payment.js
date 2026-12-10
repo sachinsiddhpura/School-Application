@@ -36,7 +36,9 @@
             '<p class="lead mt-3">' + E(T("pay.success")) + "</p>" +
             '<p class="mb-1">' + E(T("col.appNo")) + ": <strong>" + E(done.application.appNo) + "</strong></p>" +
             '<p class="mb-4">' + E(T("pay.txn")) + ": <strong>" + E(done.transactionNo) + "</strong></p>" +
-            '<a class="btn btn-outline-primary" href="/dashboard">' + E(T("pay.toDashboard")) + "</a></div></div>");
+            '<div class="d-flex flex-wrap gap-2 justify-content-center">' +
+            '<a class="btn btn-outline-secondary" href="/receipt?id=' + encodeURIComponent(id) + '" target="_blank"><i class="bi bi-receipt me-1"></i>' + E(T("rc.view") || "View / print fee receipt") + "</a>" +
+            '<a class="btn btn-outline-primary" href="/dashboard">' + E(T("pay.toDashboard")) + "</a></div></div></div>");
           return;
         }
 

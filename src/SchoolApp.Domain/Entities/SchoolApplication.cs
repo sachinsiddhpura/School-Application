@@ -35,7 +35,7 @@ public class SchoolApplication
     /// <summary>Office currently handling the application: starts as the school's own district/office,
     /// changes when the application is transferred.</summary>
     public Guid RouteDistrictId { get; set; }
-    public OfficeType RouteOffice { get; set; }
+    public string RouteOfficeCode { get; set; } = string.Empty;
 
     public decimal FeeAmount { get; set; }
 

@@ -329,8 +329,8 @@ namespace SchoolApp.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("varchar(256)");
 
-                    b.Property<int?>("OfficeType")
-                        .HasColumnType("int");
+                    b.Property<string>("OfficeCode")
+                        .HasColumnType("longtext");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("longtext");
@@ -390,8 +390,8 @@ namespace SchoolApp.Infrastructure.Migrations
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 
-                    b.Property<int?>("Office")
-                        .HasColumnType("int");
+                    b.Property<string>("OfficeCode")
+                        .HasColumnType("longtext");
 
                     b.Property<string>("OrderNo")
                         .IsRequired()
@@ -435,6 +435,55 @@ namespace SchoolApp.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Districts");
+                });
+
+            modelBuilder.Entity("SchoolApp.Domain.Entities.MasterOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("NameGu")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Type", "Code")
+                        .IsUnique();
+
+                    b.ToTable("MasterOptions");
+                });
+
+            modelBuilder.Entity("SchoolApp.Domain.Entities.OfficeRoutingRule", b =>
+                {
+                    b.Property<int>("AreaType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OfficeCode")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("AreaType");
+
+                    b.ToTable("OfficeRoutingRules");
                 });
 
             modelBuilder.Entity("SchoolApp.Domain.Entities.Payment", b =>
@@ -523,8 +572,9 @@ namespace SchoolApp.Infrastructure.Migrations
                     b.Property<Guid>("RouteDistrictId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("RouteOffice")
-                        .HasColumnType("int");
+                    b.Property<string>("RouteOfficeCode")
+                        .IsRequired()
+                        .HasColumnType("longtext");
 
                     b.Property<string>("SchoolName")
                         .IsRequired()
@@ -605,8 +655,9 @@ namespace SchoolApp.Infrastructure.Migrations
                     b.Property<Guid>("FromDistrictId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("FromOffice")
-                        .HasColumnType("int");
+                    b.Property<string>("FromOfficeCode")
+                        .IsRequired()
+                        .HasColumnType("longtext");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -615,8 +666,9 @@ namespace SchoolApp.Infrastructure.Migrations
                     b.Property<Guid>("ToDistrictId")
                         .HasColumnType("char(36)");
 
-                    b.Property<int>("ToOffice")
-                        .HasColumnType("int");
+                    b.Property<string>("ToOfficeCode")
+                        .IsRequired()
+                        .HasColumnType("longtext");
 
                     b.Property<DateTime>("TransferredAt")
                         .HasColumnType("datetime(6)");

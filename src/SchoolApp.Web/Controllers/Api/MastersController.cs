@@ -41,6 +41,75 @@ public class MastersController : ControllerBase
         => await _db.Villages.Where(v => v.TalukaId == talukaId).OrderBy(v => v.NameEn)
             .Select(v => new VillageDto(v.Id, v.TalukaId, v.NameEn, v.NameGu)).ToListAsync();
 
+    // ---------- form dropdown options (medium, category, act, document rejection reasons) ----------
+
+    [HttpGet("options")]
+    public async Task<ActionResult<List<MasterOptionDto>>> Options()
+        => await _db.MasterOptions.Where(o => o.IsActive).OrderBy(o => o.Type).ThenBy(o => o.SortOrder)
+            .Select(o => new MasterOptionDto(o.Id, o.Type, o.Code, o.NameEn, o.NameGu, o.SortOrder, o.IsActive)).ToListAsync();
+
+    [HttpGet("options/all")]
+    [Authorize(Roles = nameof(AppRole.Admin))]
+    public async Task<ActionResult<List<MasterOptionDto>>> AllOptions()
+        => await _db.MasterOptions.OrderBy(o => o.Type).ThenBy(o => o.SortOrder)
+            .Select(o => new MasterOptionDto(o.Id, o.Type, o.Code, o.NameEn, o.NameGu, o.SortOrder, o.IsActive)).ToListAsync();
+
+    [HttpPost("options")]
+    [Authorize(Roles = nameof(AppRole.Admin))]
+    public async Task<ActionResult<MasterOptionDto>> CreateOption(CreateMasterOptionRequest req)
+    {
+        var code = await UniqueCode(req.Type, req.NameEn);
+        var o = new MasterOption { Id = Guid.NewGuid(), Type = req.Type, Code = code, NameEn = req.NameEn, NameGu = req.NameGu, SortOrder = req.SortOrder };
+        _db.MasterOptions.Add(o);
+        await _db.SaveChangesAsync();
+        return Ok(new MasterOptionDto(o.Id, o.Type, o.Code, o.NameEn, o.NameGu, o.SortOrder, o.IsActive));
+    }
+
+    [HttpPut("options/{id:guid}")]
+    [Authorize(Roles = nameof(AppRole.Admin))]
+    public async Task<IActionResult> UpdateOption(Guid id, UpdateMasterOptionRequest req)
+    {
+        var o = await _db.MasterOptions.FindAsync(id);
+        if (o is null) return NotFound();
+        o.NameEn = req.NameEn; o.NameGu = req.NameGu; o.SortOrder = req.SortOrder; o.IsActive = req.IsActive;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpDelete("options/{id:guid}")]
+    [Authorize(Roles = nameof(AppRole.Admin))]
+    public async Task<IActionResult> DeleteOption(Guid id)
+    {
+        var o = await _db.MasterOptions.FindAsync(id);
+        if (o is null) return NotFound();
+        if (o.Type == MasterOptionType.Office)
+        {
+            if (await _db.OfficeRoutingRules.AnyAsync(r => r.OfficeCode == o.Code))
+                return Conflict(new { error = "This office currently handles Urban or Rural applications; repoint office routing before deleting it." });
+            if (await _db.Users.AnyAsync(u => u.OfficeCode == o.Code))
+                return Conflict(new { error = "This office has a staff account assigned to it and can't be deleted." });
+        }
+        _db.MasterOptions.Remove(o);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    /// <summary>
+    /// A stable, URL-safe code derived from the English label (e.g. "Marathi" -> "marathi"), unique
+    /// within its type - this is the value actually stored in application data, so it's generated
+    /// once at creation and never changes, even if the label is edited later.
+    /// </summary>
+    private async Task<string> UniqueCode(MasterOptionType type, string nameEn)
+    {
+        var baseCode = new string(nameEn.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        if (baseCode.Length == 0) baseCode = "option";
+        var code = baseCode;
+        var n = 1;
+        while (await _db.MasterOptions.AnyAsync(o => o.Type == type && o.Code == code))
+            code = baseCode + (++n);
+        return code;
+    }
+
     [HttpPost("districts")]
     [Authorize(Roles = nameof(AppRole.Admin))]
     public async Task<ActionResult<DistrictDto>> CreateDistrict(UpsertDistrictRequest req)
@@ -52,12 +121,18 @@ public class MastersController : ControllerBase
         _db.Districts.Add(d);
         await _db.SaveChangesAsync();
 
-        // Matches the POC: adding a district also creates its officer login(s). A corporation
-        // district's schools are always Urban, so only a DEO login makes sense there.
+        // Matches the POC: adding a district also creates its officer login(s), for whichever
+        // offices currently handle Urban/Rural (see the office-routing endpoints below - an admin
+        // may have repointed these away from the original DEO/DPEO). A corporation district's
+        // schools are always Urban, so only the Urban office's login makes sense there.
         var slug = new string(d.NameEn.Where(char.IsLetter).ToArray()).ToLowerInvariant();
-        await EnsureOfficer($"deo.{slug}@demo.in", $"DEO {d.NameEn} (Demo)", d.Id, OfficeType.Deo);
+        var urbanOffice = await RouteOfficeCode(AreaType.Urban);
+        await EnsureOfficer($"{urbanOffice}.{slug}@demo.in", $"{urbanOffice.ToUpperInvariant()} {d.NameEn} (Demo)", d.Id, urbanOffice);
         if (!d.IsCorporation)
-            await EnsureOfficer($"dpeo.{slug}@demo.in", $"DPEO {d.NameEn} (Demo)", d.Id, OfficeType.Dpeo);
+        {
+            var ruralOffice = await RouteOfficeCode(AreaType.Rural);
+            await EnsureOfficer($"{ruralOffice}.{slug}@demo.in", $"{ruralOffice.ToUpperInvariant()} {d.NameEn} (Demo)", d.Id, ruralOffice);
+        }
 
         return Ok(new DistrictDto(d.Id, d.NameEn, d.NameGu, d.IsCorporation));
     }
@@ -156,7 +231,7 @@ public class MastersController : ControllerBase
         return NoContent();
     }
 
-    private async Task EnsureOfficer(string email, string fullName, Guid districtId, OfficeType office)
+    private async Task EnsureOfficer(string email, string fullName, Guid districtId, string officeCode)
     {
         if (await _users.FindByEmailAsync(email) is not null) return;
         var user = new ApplicationUser
@@ -167,9 +242,44 @@ public class MastersController : ControllerBase
             FullName = fullName,
             Role = AppRole.Officer,
             DistrictId = districtId,
-            OfficeType = office
+            OfficeCode = officeCode
         };
         var result = await _users.CreateAsync(user, DefaultOfficerPassword);
         if (result.Succeeded) await _users.AddToRoleAsync(user, AppRole.Officer.ToString());
+    }
+
+    // ---------- office routing: which office (by Code) handles Urban vs. Rural applications ----------
+
+    private async Task<string> RouteOfficeCode(AreaType areaType)
+    {
+        var code = await _db.OfficeRoutingRules.Where(r => r.AreaType == areaType).Select(r => r.OfficeCode).FirstOrDefaultAsync();
+        return code ?? (areaType == AreaType.Urban ? "deo" : "dpeo");
+    }
+
+    [HttpGet("office-routing")]
+    public async Task<ActionResult<OfficeRoutingDto>> OfficeRouting()
+        => Ok(new OfficeRoutingDto(await RouteOfficeCode(AreaType.Urban), await RouteOfficeCode(AreaType.Rural)));
+
+    [HttpPut("office-routing")]
+    [Authorize(Roles = nameof(AppRole.Admin))]
+    public async Task<IActionResult> UpdateOfficeRouting(UpdateOfficeRoutingRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Urban) || string.IsNullOrWhiteSpace(req.Rural))
+            return BadRequest(new { error = "Both Urban and Rural need an office." });
+        if (!await _db.MasterOptions.AnyAsync(o => o.Type == MasterOptionType.Office && o.Code == req.Urban && o.IsActive))
+            return BadRequest(new { error = "Unknown office for Urban." });
+        if (!await _db.MasterOptions.AnyAsync(o => o.Type == MasterOptionType.Office && o.Code == req.Rural && o.IsActive))
+            return BadRequest(new { error = "Unknown office for Rural." });
+
+        async Task SetRule(AreaType areaType, string code)
+        {
+            var row = await _db.OfficeRoutingRules.FindAsync(areaType);
+            if (row is null) _db.OfficeRoutingRules.Add(new OfficeRoutingRule { AreaType = areaType, OfficeCode = code });
+            else row.OfficeCode = code;
+        }
+        await SetRule(AreaType.Urban, req.Urban);
+        await SetRule(AreaType.Rural, req.Rural);
+        await _db.SaveChangesAsync();
+        return NoContent();
     }
 }

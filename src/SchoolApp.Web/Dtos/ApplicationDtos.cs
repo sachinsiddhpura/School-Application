@@ -9,13 +9,14 @@ public record SaveApplicationRequest(string FormDataJson, int CurrentStep, int R
     string? Medium, string? SchoolType, Guid? DistrictId, Guid? TalukaId, Guid? VillageId, AreaType? AreaType);
 
 public record ApplicationSummaryDto(Guid Id, string? AppNo, ApplicationType Type, ApplicationStatus Status,
-    string SchoolName, string DistrictNameEn, DateTime CreatedAt, DateTime? SubmittedAt);
+    string SchoolName, string? TrustName, string DistrictNameEn, decimal FeeAmount, DateTime CreatedAt, DateTime? SubmittedAt,
+    bool IsTransferred, string? FromOfficeCode, string? FromDistrictNameEn, string? TransferReason);
 
 public record ApplicationDetailDto(Guid Id, string? AppNo, ApplicationType Type, ApplicationStatus Status,
     string SchoolName, string Medium, string SchoolType, AreaType AreaType,
     Guid DistrictId, Guid? TalukaId, Guid? VillageId, decimal FeeAmount,
     int CurrentStep, int ReachedStep, string FormDataJson,
-    Guid RouteDistrictId, OfficeType RouteOffice,
+    Guid RouteDistrictId, string RouteOffice,
     DateTime CreatedAt, DateTime? SubmittedAt, List<ApplicationDocumentDto> Documents,
     List<DecisionDto> Decisions, AppealDto? Appeal, List<PaymentDto> Payments,
     List<TransferDto> Transfers, List<HistoryDto> History);
@@ -24,13 +25,13 @@ public record ApplicationDocumentDto(Guid Id, string DocKey, string SectionKey, 
     long SizeBytes, DocumentReviewStatus ReviewStatus, string? RejectReason, string? RejectRemarks, DateTime UploadedAt);
 
 public record DecisionDto(Guid Id, DecisionKind Kind, DecisionOutcome Outcome, string DecidedByName,
-    OfficeType? Office, string OrderNo, DateTime OutwardDate, string DetailsJson, DateTime DecidedAt);
+    string? Office, string OrderNo, DateTime OutwardDate, string DetailsJson, DateTime DecidedAt);
 
 public record AppealDto(Guid Id, string No, int Seq, string Representative, string Grounds, DateTime FiledAt, DecisionDto? Decision);
 
 public record PaymentDto(Guid Id, decimal Amount, string Method, PaymentStatus Status, string TransactionNo, string? ReceiptNo, DateTime? PaidAt);
 
-public record TransferDto(Guid Id, Guid FromDistrictId, OfficeType FromOffice, Guid ToDistrictId, OfficeType ToOffice,
+public record TransferDto(Guid Id, Guid FromDistrictId, string FromOffice, Guid ToDistrictId, string ToOffice,
     string Reason, string TransferredByName, DateTime TransferredAt);
 
 public record HistoryDto(Guid Id, string Event, string? Note, string ByName, DateTime At);
@@ -46,6 +47,6 @@ public record DocumentReviewRequest(DocumentReviewStatus Status, string? RejectR
 
 public record DecisionRequest(DecisionOutcome Outcome, string OrderNo, DateTime OutwardDate, string DetailsJson);
 
-public record TransferRequest(Guid ToDistrictId, OfficeType ToOffice, string Reason);
+public record TransferRequest(Guid ToDistrictId, string ToOffice, string Reason);
 
 public record AppealRequest(string Representative, string Grounds);

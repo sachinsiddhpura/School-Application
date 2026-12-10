@@ -90,11 +90,24 @@ var DPE = (function ($) {
   var HOME_LABEL = { Officer: "nav.officer", HeadOffice: "nav.headoffice", Admin: "nav.admin", Applicant: "nav.dashboard" };
   var ROLE_I18N_KEY = { Applicant: "role.applicant", Officer: "role.officer", HeadOffice: "role.headoffice", Admin: "role.admin" };
 
+  /* ---------------- global loading indicator ---------------- */
+  /* a thin bar under the navbar, shown while any DPE.api.* call is in flight - every page gets it
+     for free since every page's AJAX goes through api() below, with no per-page wiring needed. */
+  var pendingRequests = 0;
+  function loadingBar() {
+    var $b = $("#dpeLoadingBar");
+    if (!$b.length) $b = $('<div id="dpeLoadingBar" class="dpe-loading-bar"><div class="dpe-loading-bar-fill"></div></div>').appendTo("body");
+    return $b;
+  }
+  function loadingStart() { pendingRequests++; loadingBar().addClass("active"); }
+  function loadingEnd() { pendingRequests = Math.max(0, pendingRequests - 1); if (!pendingRequests) loadingBar().removeClass("active"); }
+
   /* ---------------- REST API client ---------------- */
   function api(method, path, body) {
     var s = session.get();
     var headers = { "Content-Type": "application/json" };
     if (s && s.token) headers.Authorization = "Bearer " + s.token;
+    loadingStart();
     return fetch(path, { method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined })
       .then(function (res) {
         if (res.status === 401) { session.clear(); window.location.href = "/?tab=login"; return $.Deferred().promise(); }
@@ -105,7 +118,8 @@ var DPE = (function ($) {
         }
         if (res.status === 204) return null;
         return res.json().catch(function () { return null; });
-      });
+      })
+      .finally(loadingEnd);
   }
   var API = {
     get: function (path) { return api("GET", path); },
@@ -136,6 +150,19 @@ var DPE = (function ($) {
     });
   }
   function byEn(list, v) { return $.grep(list || [], function (x) { return x.en === v || x.id === v; })[0] || null; }
+
+  /* ---------------- form dropdown options (medium, category, act, document rejection reasons) ---------------- */
+  /* admin-editable via the Masters panel; fetched once per page load like the location tree above */
+  var optMasters = {};
+  function loadOptionMasters() {
+    return API.get("/api/masters/options").then(function (opts) {
+      optMasters = {};
+      $.each(opts, function (_, o) {
+        (optMasters[o.type] = optMasters[o.type] || []).push({ v: o.code, en: o.nameEn, gu: o.nameGu });
+      });
+    });
+  }
+  var masters = { get: function (type) { return optMasters[type] || []; } };
   var loc = {
     districts: function () { return locTree || []; },
     district: function (d) { return byEn(locTree, d); },
@@ -246,6 +273,36 @@ var DPE = (function ($) {
   }
   function statusKey(st) { return (st || "").replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(); }
 
+  /* ---------------- list search + pagination ---------------- */
+  /* shared by every admin list and the applications dashboard: filter the already-fetched array
+     client-side (these lists are small - no server paging needed), then slice a page out of it. */
+  function searchBox(ph) {
+    return '<div class="mb-2 no-print"><div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>' +
+      '<input type="search" class="form-control dpe-search" placeholder="' + esc(ph || t("search.ph")) + '"></div></div>';
+  }
+  function filterText(list, q, fields) {
+    q = $.trim(q || "").toLowerCase();
+    if (!q) return list;
+    return $.grep(list, function (item) {
+      return $.grep(fields(item), function (v) { return String(v == null ? "" : v).toLowerCase().indexOf(q) >= 0; }).length > 0;
+    });
+  }
+  function paginate(list, page, perPage) {
+    var totalPages = Math.max(1, Math.ceil(list.length / perPage));
+    page = Math.max(1, Math.min(page || 1, totalPages));
+    return { items: list.slice((page - 1) * perPage, page * perPage), page: page, totalPages: totalPages, total: list.length };
+  }
+  function pager(page, totalPages) {
+    if (totalPages <= 1) return "";
+    var from = Math.max(1, page - 2), to = Math.min(totalPages, from + 4);
+    from = Math.max(1, to - 4);
+    var h = '<nav class="dpe-pager mt-2 no-print"><ul class="pagination pagination-sm justify-content-center mb-0">' +
+      '<li class="page-item' + (page <= 1 ? " disabled" : "") + '"><button type="button" class="page-link dpe-page" data-page="' + (page - 1) + '">&laquo;</button></li>';
+    for (var i = from; i <= to; i++) h += '<li class="page-item' + (i === page ? " active" : "") + '"><button type="button" class="page-link dpe-page" data-page="' + i + '">' + i + "</button></li>";
+    h += '<li class="page-item' + (page >= totalPages ? " disabled" : "") + '"><button type="button" class="page-link dpe-page" data-page="' + (page + 1) + '">&raquo;</button></li></ul></nav>';
+    return h;
+  }
+
   /* ---------------- page bootstrap ---------------- */
   var readyFns = [];
   function ready(opts, fn) {
@@ -266,7 +323,7 @@ var DPE = (function ($) {
       $(this).find("i").toggleClass("bi-eye bi-eye-slash");
     });
 
-    loadLocations().catch(function () { /* page still boots if the master fails to load */ }).then(function () {
+    $.when(loadLocations(), loadOptionMasters()).catch(function () { /* page still boots if a master fails to load */ }).then(function () {
       $.each(readyFns, function (_, r) {
         var s = session.get();
         if (r.opts.role && (!s || s.role !== r.opts.role)) {
@@ -276,14 +333,24 @@ var DPE = (function ($) {
         r.fn(s);
       });
       applyI18n();
+      hidePageLoader();
     });
   });
+
+  /* the full-page loader (logo + spinner) markup is in every page, shown by default so it covers the
+     brief gap between first paint and this boot sequence finishing - removed once ready, or on a
+     redirect above (which navigates away anyway). */
+  function hidePageLoader() {
+    $("#dpePageLoader").addClass("dpe-loader-hide");
+    setTimeout(function () { $("#dpePageLoader").remove(); }, 250);
+  }
 
   return {
     t: t, L: L, lang: function () { return lang; }, setLang: setLang, applyI18n: applyI18n,
     api: API, session: session, homeFor: homeFor, ready: ready,
     esc: esc, uid: uid, now: now, qs: qs, num: num, fmtDate: fmtDate,
-    loc: loc, alertBox: alertBox, toast: toast, dialog: dialog, notify: notify, confirm: confirmBox,
-    statusBadge: statusBadge, useLang: useLang, inLang: inLang
+    loc: loc, masters: masters, alertBox: alertBox, toast: toast, dialog: dialog, notify: notify, confirm: confirmBox,
+    statusBadge: statusBadge, useLang: useLang, inLang: inLang,
+    searchBox: searchBox, filterText: filterText, paginate: paginate, pager: pager
   };
 })(jQuery);

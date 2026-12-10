@@ -11,7 +11,7 @@ namespace SchoolApp.Web.Controllers.Api;
 
 /// <summary>
 /// Admin-only user and role management: creating staff accounts (Officer / HeadOffice / Admin),
-/// assigning an officer's district + office (DEO/DPEO) - which is what grants them approve/reject
+/// assigning an officer's district + office - which is what grants them approve/reject
 /// rights for that district's applications, via ApplicationsController's routing checks - locking
 /// an account out, and resetting a password. Applicants self-register through AuthController and
 /// are not managed here.
@@ -45,8 +45,14 @@ public class UsersController : ControllerBase
     {
         if (req.Role == AppRole.Applicant)
             return BadRequest(new { error = "Applicants self-register; use this to create staff accounts only." });
-        if (req.Role == AppRole.Officer && (req.DistrictId is null || req.Office is null))
-            return BadRequest(new { error = "An officer needs a district and an office (DEO/DPEO)." });
+        if (req.Role == AppRole.Officer && (req.DistrictId is null || string.IsNullOrEmpty(req.Office)))
+            return BadRequest(new { error = "An officer needs a district and an office." });
+        string? officeCode = null;
+        if (req.Role == AppRole.Officer)
+        {
+            officeCode = await ResolveOfficeCode(req.Office);
+            if (officeCode is null) return BadRequest(new { error = "Unknown office." });
+        }
         if (await _users.FindByEmailAsync(req.Email) is not null)
             return Conflict(new { error = "An account with this email already exists." });
 
@@ -58,7 +64,7 @@ public class UsersController : ControllerBase
             FullName = req.FullName,
             Role = req.Role,
             DistrictId = req.Role == AppRole.Officer ? req.DistrictId : null,
-            OfficeType = req.Role == AppRole.Officer ? req.Office : null
+            OfficeCode = officeCode
         };
         var result = await _users.CreateAsync(user, req.Password);
         if (!result.Succeeded)
@@ -75,8 +81,14 @@ public class UsersController : ControllerBase
         if (user is null) return NotFound();
         if (req.Role == AppRole.Applicant)
             return BadRequest(new { error = "This endpoint manages staff accounts only." });
-        if (req.Role == AppRole.Officer && (req.DistrictId is null || req.Office is null))
-            return BadRequest(new { error = "An officer needs a district and an office (DEO/DPEO)." });
+        if (req.Role == AppRole.Officer && (req.DistrictId is null || string.IsNullOrEmpty(req.Office)))
+            return BadRequest(new { error = "An officer needs a district and an office." });
+        string? officeCode = null;
+        if (req.Role == AppRole.Officer)
+        {
+            officeCode = await ResolveOfficeCode(req.Office);
+            if (officeCode is null) return BadRequest(new { error = "Unknown office." });
+        }
 
         if (user.Role != req.Role)
         {
@@ -86,7 +98,7 @@ public class UsersController : ControllerBase
         user.FullName = req.FullName;
         user.Role = req.Role;
         user.DistrictId = req.Role == AppRole.Officer ? req.DistrictId : null;
-        user.OfficeType = req.Role == AppRole.Officer ? req.Office : null;
+        user.OfficeCode = officeCode;
         await _users.UpdateAsync(user);
         return NoContent();
     }
@@ -113,10 +125,40 @@ public class UsersController : ControllerBase
         return Ok(await ToDto(user));
     }
 
+    /// <summary>
+    /// Permanently removes an account - only once it has left no audit trail to lose. A user who
+    /// has ever submitted an application (ApplicantId) or decided one (Decision.DecidedByUserId)
+    /// can't be deleted at the database level (both are Restrict foreign keys, by design - see
+    /// AppDbContext); this just turns that into a clear error instead of a raw SQL failure. For
+    /// anyone with a real history, disable the account (toggle-lock) instead.
+    /// </summary>
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        if (id == User.UserId()) return BadRequest(new { error = "You can't delete your own account." });
+        var user = await _users.FindByIdAsync(id.ToString());
+        if (user is null) return NotFound();
+
+        if (await _db.Applications.AnyAsync(a => a.ApplicantId == id))
+            return Conflict(new { error = "This account has submitted applications and can't be deleted; disable it instead." });
+        if (await _db.Decisions.AnyAsync(d => d.DecidedByUserId == id))
+            return Conflict(new { error = "This account has decided applications and can't be deleted; disable it instead." });
+
+        var result = await _users.DeleteAsync(user);
+        if (!result.Succeeded) return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+        return NoContent();
+    }
+
     private async Task<UserDto> ToDto(ApplicationUser u)
     {
         District? district = u.DistrictId is null ? null : await _db.Districts.FindAsync(u.DistrictId.Value);
         return new UserDto(u.Id, u.FullName, u.Email ?? "", u.PhoneNumber, u.Role, u.DistrictId, district?.NameEn,
-            u.OfficeType, await _users.IsLockedOutAsync(u), u.CreatedAt);
+            u.OfficeCode, await _users.IsLockedOutAsync(u), u.CreatedAt);
     }
+
+    /// <summary>Resolves to the Office option's own Code (never trusting the request's casing
+    /// as-is - see ApplicationsController.Transfer for why that matters), or null if unknown.</summary>
+    private async Task<string?> ResolveOfficeCode(string? requested)
+        => await _db.MasterOptions.Where(o => o.Type == MasterOptionType.Office && o.Code == requested && o.IsActive)
+            .Select(o => o.Code).FirstOrDefaultAsync();
 }

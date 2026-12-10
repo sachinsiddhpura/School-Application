@@ -20,6 +20,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<Appeal> Appeals => Set<Appeal>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
     public DbSet<ApplicationHistoryEntry> HistoryEntries => Set<ApplicationHistoryEntry>();
+    public DbSet<MasterOption> MasterOptions => Set<MasterOption>();
+    public DbSet<OfficeRoutingRule> OfficeRoutingRules => Set<OfficeRoutingRule>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -74,6 +76,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         {
             e.HasIndex(x => x.ApplicationId).IsUnique();
             e.HasOne(x => x.Decision).WithMany().HasForeignKey(x => x.DecisionId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<MasterOption>(e =>
+        {
+            e.HasIndex(x => new { x.Type, x.Code }).IsUnique();
+        });
+
+        b.Entity<OfficeRoutingRule>(e =>
+        {
+            e.HasKey(x => x.AreaType);
         });
     }
 }

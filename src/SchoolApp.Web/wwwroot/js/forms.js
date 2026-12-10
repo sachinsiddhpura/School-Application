@@ -29,14 +29,14 @@ var DPE_FORMS = (function ($) {
 
   /* the academic year a new school starts: fixed, shown read-only */
   var ACADEMIC_YEAR = "2027";
+  /* medium / category / act are admin-managed masters (site.js's DPE.masters, loaded once at page
+     boot - see the Masters panel in Admin); area and the standard ranges stay fixed here since
+     they're tied to routing/numeric logic elsewhere, not free-form reference data. */
   var OPTIONS = {
-    category: [{ v: "boys", en: "Boys", gu: "કુમાર" }, { v: "girls", en: "Girls", gu: "કન્યા" }, { v: "mixed", en: "Mixed (co-ed)", gu: "મિશ્ર" }],
-    medium: [{ v: "gujarati", en: "Gujarati", gu: "ગુજરાતી" }, { v: "hindi", en: "Hindi", gu: "હિન્દી" }, { v: "english", en: "English", gu: "અંગ્રેજી" },
-      { v: "sindhi", en: "Sindhi", gu: "સિંધી" }, { v: "urdu", en: "Urdu", gu: "ઉર્દૂ" }],
+    get category() { return DPE.masters.get("Category"); },
+    get medium() { return DPE.masters.get("Medium"); },
     area: [{ v: "Rural", en: "Rural", gu: "ગ્રામ્ય" }, { v: "Urban", en: "Urban", gu: "શહેરી" }],
-    act: [{ v: "bpt1950", en: "Bombay Public Trusts Act, 1950", gu: "મુંબઈ સાર્વજનિક ટ્રસ્ટ અધિનિયમ - ૧૯૫૦" },
-      { v: "srs1860", en: "Societies Registration Act, 1860", gu: "સોસાયટી રજિસ્ટ્રેશન અધિનિયમ - ૧૮૬૦" },
-      { v: "comp2013", en: "Companies Act, 2013 (Section 8)", gu: "કંપની અધિનિયમ - ૨૦૧૩ (કલમ ૮)" }],
+    get act() { return DPE.masters.get("Act"); },
     // ranges a school can run today: Std 1 to N (lower primary, or up to 8) or Std 6 to N (upper primary only)
     currentStd: $.map([[1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [6, 6], [6, 7], [6, 8]], function (r) {
       return r[0] === r[1] ? { v: r[0] + "-" + r[1], en: "Std " + r[0] + " only", gu: "માત્ર ધોરણ " + gd(r[0]) }
@@ -432,19 +432,17 @@ var DPE_FORMS = (function ($) {
   }
   function documentsFor(type, sectionId) { return $.grep(documents(type), function (x) { return x.s === sectionId; }); }
 
-  var DOC_REJECT_REASONS = [
-    { en: "Not legible / unclear copy", gu: "નકલ વાંચી શકાય તેવી / સ્પષ્ટ નથી" },
-    { en: "Incomplete document", gu: "દસ્તાવેજ અધૂરો છે" },
-    { en: "Not certified / attested", gu: "પ્રમાણિત કરેલ નથી" },
-    { en: "Expired or out of date", gu: "મુદત પૂરી થયેલ / જૂનો દસ્તાવેજ" },
-    { en: "Wrong document uploaded", gu: "ખોટો દસ્તાવેજ અપલોડ કરેલ છે" },
-    { en: "Does not match the details in the application", gu: "અરજીમાં દર્શાવેલ વિગતો સાથે મેળ ખાતો નથી" },
-    { en: "Other", gu: "અન્ય" }
-  ];
+  /* admin-managed master (DPE.masters) too - a doc rejection stores the reason's stable Code
+     (not its position), so reordering or adding reasons later never corrupts a past rejection. */
+  function docRejectReasons() { return DPE.masters.get("DocRejectReason"); }
+  function docRejectReasonByCode(code) {
+    var list = docRejectReasons();
+    return $.grep(list, function (o) { return o.v === String(code); })[0] || list[list.length - 1] || {};
+  }
   function docRejectionText(type, r) {
     var d = $.grep(documents(type), function (x) { return x.k === r.k; })[0];
     return DPE.L({ en: "Document not acceptable: ", gu: "દસ્તાવેજ માન્ય નથી: " }) + (d ? DPE.L(d) : r.k) + " – " +
-      DPE.L(DOC_REJECT_REASONS[r.reason] || DOC_REJECT_REASONS[6]) + (r.remarks ? " (" + r.remarks + ")" : "");
+      DPE.L(docRejectReasonByCode(r.reason)) + (r.remarks ? " (" + r.remarks + ")" : "");
   }
 
   /* ---------- field groups: each section is shown as numbered cards (title, Gujarati title, a short line, then its fields) ---------- */
@@ -763,7 +761,7 @@ var DPE_FORMS = (function ($) {
   function docTitle(type) { return DPE.t(isExisting(type) ? "apply.titleAdd" : "apply.titleNew"); }
 
   return {
-    sections: sections, documents: documents, documentsFor: documentsFor, DOC_REJECT_REASONS: DOC_REJECT_REASONS, docRejectionText: docRejectionText, visible: visible, validateSection: validateSection,
+    sections: sections, documents: documents, documentsFor: documentsFor, docRejectReasons: docRejectReasons, docRejectReasonByCode: docRejectReasonByCode, docRejectionText: docRejectionText, visible: visible, validateSection: validateSection,
     groupsOf: groupsOf, groupItems: groupItems, groupHead: groupHead, isExisting: isExisting, checkValue: checkValue, SIGNATORIES: SIGNATORIES, declReadonly: declReadonly, today: today, computeAll: computeAll, fee: fee, demoData: demoData, renderReadonly: renderReadonly,
     renderGridTable: renderGridTable, YESNO: YESNO, numLabel: numLabel, isEmpty: isEmpty, docTitle: docTitle,
     FEE_NEW_SCHOOL: FEE_NEW_SCHOOL, ACADEMIC_YEAR: ACADEMIC_YEAR, FEE_PER_CLASS: FEE_PER_CLASS

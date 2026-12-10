@@ -1,0 +1,57 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fee receipt</title>
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/poc-css/style.css" asp-append-version="true">
+</head>
+<body class="cert-body" data-title="rc.title">
+  <div class="cert-toolbar no-print">
+    <div class="container d-flex flex-wrap gap-2 justify-content-between align-items-center py-2">
+      <a id="backLink" href="/dashboard" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i><span data-i18n="view.back"></span></a>
+      <strong class="text-white" data-i18n="rc.title"></strong>
+      <button class="btn btn-sm btn-light text-primary fw-semibold" onclick="window.print()"><i class="bi bi-printer me-1"></i><span data-i18n="cert.print"></span></button>
+    </div>
+  </div>
+  <main id="rcArea" class="cert-wrap"></main>
+
+  <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/qrcode.js" asp-append-version="true"></script>
+  <script src="~/js/i18n.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/receipt.js" asp-append-version="true"></script>
+  <script>
+    DPE.ready(function (s) {
+      var id = DPE.qs("id");
+      if (!s) { window.location.href = "/?tab=login&next=" + encodeURIComponent(window.location.pathname + window.location.search); return; }
+      $("#backLink").attr("href", id ? "/application?id=" + encodeURIComponent(id) : DPE.homeFor(s.role));
+      if (!id) return;
+
+      function toModel(a) {
+        return {
+          id: a.id, appNo: a.appNo, type: a.type,
+          data: $.extend({ school_name: a.schoolName }, JSON.parse(a.formDataJson || "{}")),
+          payment: a.payments.length ? a.payments[a.payments.length - 1] : null
+        };
+      }
+
+      DPE.api.get("/api/applications/" + id).then(function (a) {
+        var app = toModel(a);
+        if (!app.payment) { $("#rcArea").html('<div class="container py-5"><div class="alert alert-warning">' + DPE.esc(DPE.t("view.notPaid")) + "</div></div>"); return; }
+        document.title = DPE.t("rc.title") + " - " + app.appNo;
+        $("#rcArea").html(DPE_RECEIPT.html(app));
+      }).catch(function (err) {
+        $("#rcArea").html('<div class="container py-5"><div class="alert alert-danger">' + DPE.esc(err && err.message ? err.message : DPE.t("view.notFound")) + "</div></div>");
+      });
+    });
+  </script>
+</body>
+</html>

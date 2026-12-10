@@ -10,9 +10,10 @@
   <link rel="icon" type="image/png" href="/img/favicon.png">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/poc-css/style.css">
+  <link rel="stylesheet" href="/poc-css/style.css" asp-append-version="true">
 </head>
 <body class="d-flex flex-column min-vh-100" data-title="nav.dashboard">
+  <div id="dpePageLoader" class="dpe-page-loader"><div class="spinner-border" role="status"></div></div>
   <div id="siteNav"></div>
 
   <main class="flex-grow-1">
@@ -21,27 +22,22 @@
       <p class="text-muted" id="pageSub" data-i18n="dash.chooseSub"></p>
 
       <div id="newAppCards" class="row g-3 mb-4 d-none"></div>
+      <div id="dashStats" class="row g-3 mb-4 d-none"></div>
 
-      <div class="card">
-        <div class="card-header fw-semibold" id="listTitle" data-i18n="dash.myApps"></div>
-        <div class="card-body p-0">
+      <div class="card page-card">
+        <div class="card-body p-3 p-md-4">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <span class="fw-semibold h6 mb-0" id="listTitle" data-i18n="dash.myApps"></span>
+          </div>
+          <div class="row g-2 mb-3" id="dashFilterRow"></div>
           <div class="table-responsive">
             <table class="table table-hover mb-0 align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th data-i18n="col.appNo"></th>
-                  <th data-i18n="col.school"></th>
-                  <th data-i18n="col.type"></th>
-                  <th data-i18n="col.district"></th>
-                  <th data-i18n="col.status"></th>
-                  <th data-i18n="col.submitted"></th>
-                  <th></th>
-                </tr>
-              </thead>
+              <thead class="table-light" id="appHead"></thead>
               <tbody id="appRows"></tbody>
             </table>
           </div>
           <div id="emptyState" class="text-center text-muted py-4 d-none" data-i18n="dash.none"></div>
+          <div id="appPager" class="p-2"></div>
         </div>
       </div>
     </div>

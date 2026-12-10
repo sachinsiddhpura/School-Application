@@ -85,6 +85,7 @@ window.DPE_I18N = {
 
     "err.fix": "Please fix the highlighted fields.",
     "err.required": "This field is required.",
+    "err.minLength10": "Please enter at least 10 characters.",
     "err.name": "Use letters only (2 to 60 characters).",
     "err.email": "Please enter a valid email address.",
     "err.emailTaken": "An account with this email already exists.",
@@ -316,6 +317,7 @@ window.DPE_I18N = {
 
     "err.fix": "કૃપા કરીને લાલ રંગમાં દર્શાવેલ વિગતો સુધારો.",
     "err.required": "આ વિગત ફરજિયાત છે.",
+    "err.minLength10": "કૃપા કરીને ઓછામાં ઓછા ૧૦ અક્ષરો લખો.",
     "err.name": "ફક્ત અક્ષરો વાપરો (૨ થી ૬૦ અક્ષર).",
     "err.email": "કૃપા કરીને સાચું ઈ-મેઇલ સરનામું લખો.",
     "err.emailTaken": "આ ઈ-મેઇલથી ખાતું પહેલેથી બનેલું છે.",
@@ -1239,3 +1241,43 @@ Object.assign(window.DPE_I18N.gu, {
 });
 Object.assign(window.DPE_I18N.en, { "rc.title": "Fee receipt", "rc.view": "View / print fee receipt", "info.showTab": "Click to show details", "info.hideTab": "Click to hide details", "info.show2": "Show application information", "info.hide2": "Hide application information" });
 Object.assign(window.DPE_I18N.gu, { "rc.title": "ફીની પહોંચ", "rc.view": "ફીની પહોંચ જુઓ / પ્રિન્ટ કરો", "info.showTab": "વિગતો જોવા ક્લિક કરો", "info.hideTab": "વિગતો છુપાવવા ક્લિક કરો", "info.show2": "અરજીની માહિતી બતાવો", "info.hide2": "અરજીની માહિતી છુપાવો" });
+
+/* round 28: Additional/Progressive class application creation, officer/head office dashboard stats, loading text */
+Object.assign(window.DPE_I18N.en, {
+ "dash.addTitle": "Additional Class – વર્ગ વધારો",
+ "dash.addIntro": "Enter your existing school's details. Which classes you're requesting is filled in on the next page.",
+ "dash.seqTitle": "Progressive Class – ક્રમિક વધારો",
+ "dash.seqIntro": "Enter your existing school's details. The next standard you're requesting is filled in on the next page.",
+ "dash.schoolName": "School name",
+ "dash.loading": "Loading…",
+ "dash.stat.total": "Total",
+ "dash.stat.pending": "Pending review",
+ "dash.stat.approved": "Approved",
+ "dash.stat.rejected": "Rejected",
+ "dash.stat.appeal": "Under appeal"
+});
+Object.assign(window.DPE_I18N.gu, {
+ "dash.addTitle": "Additional Class – વર્ગ વધારો",
+ "dash.addIntro": "આપની હાલની શાળાની વિગત આપો. આપ કયા વર્ગોની માંગણી કરો છો તે પછીના પાને ભરાશે.",
+ "dash.seqTitle": "Progressive Class – ક્રમિક વધારો",
+ "dash.seqIntro": "આપની હાલની શાળાની વિગત આપો. આપ કયું આગળનું ધોરણ માંગો છો તે પછીના પાને ભરાશે.",
+ "dash.schoolName": "શાળાનું નામ",
+ "dash.loading": "લોડ થઈ રહ્યું છે…",
+ "dash.stat.total": "કુલ",
+ "dash.stat.pending": "સમીક્ષા બાકી",
+ "dash.stat.approved": "મંજૂર",
+ "dash.stat.rejected": "નામંજૂર",
+ "dash.stat.appeal": "અપીલ હેઠળ"
+});
+Object.assign(window.DPE_I18N.en, {
+ "view.loading": "Loading application…",
+ "view.reviewHint": "Approve or reject each document below, then record the district decision at the end of the form.",
+ "search.ph": "Search…",
+ "err.requiredShort": "Required"
+});
+Object.assign(window.DPE_I18N.gu, {
+ "view.loading": "અરજી લોડ થઈ રહી છે…",
+ "view.reviewHint": "નીચે દરેક દસ્તાવેજ મંજૂર/નામંજૂર કરો, પછી ફોર્મના અંતે જિલ્લા નિર્ણય નોંધો.",
+ "search.ph": "શોધો…",
+ "err.requiredShort": "ફરજિયાત"
+});

@@ -69,9 +69,10 @@ Migrations apply automatically on startup (`db.Database.Migrate()` in `Program.c
 - District/taluka/village master (read for everyone, write for Admin)
 - Applicant: create an application, save the wizard's form data as a draft, request a signed
   upload URL per document, pay (which assigns the official application number and submits)
-- Officer: sees only applications routed to their own district + office (DEO for urban/corporation,
-  DPEO for rural, matching the POC's routing rule), reviews individual documents, records the
-  district decision, transfers an application to another district's office
+- Officer: sees only applications routed to their own district + office (which office handles
+  Urban/corporation vs. Rural is admin-configurable - see "Office routing" below, seeded as
+  DEO/DPEO to match the POC), reviews individual documents, records the district decision,
+  transfers an application to another district's office
 - Applicant: files an appeal after a rejection; Head office decides it
 - Full history trail per application
 - **Razor/Bootstrap UI, ported from the POC**: home page (login/register), a shared applications
@@ -79,16 +80,22 @@ Migrations apply automatically on startup (`db.Database.Migrate()` in `Program.c
   with a JWT kept client-side (`wwwroot/js/site.js`, `auth.js`, `dashboard.js`)
 - **Admin console** (`wwwroot/js/admin.js`, on the `/admin` page): district > taluka > village
   master (add/edit/delete at each level; a place used by an application can't be deleted; adding a
-  district auto-creates its DEO/DPEO login at `Officer@123`, matching the POC); staff account
-  management (create/edit Officer - with district + office, which is what grants approve/reject
-  rights for that district via `ApplicationsController`'s routing check -, HeadOffice and Admin
-  accounts), password reset, and enable/disable login
+  district auto-creates a demo login for whichever office currently handles Urban and, unless it's
+  a corporation, Rural - see "Office routing" below); form option masters (medium of instruction,
+  school category, trust registration act, document rejection reason, **and office** - add/rename/
+  deactivate/delete any of these; an office in use by a staff account, or by Office routing, can't
+  be deleted); **office routing**, under Roles & Access: which office (any `Office` form option)
+  handles Urban/corporation vs. Rural applications - repointing it only affects applications
+  created or re-addressed afterwards, not ones already routed; staff account management
+  (create/edit Officer - with district + office, which is what grants approve/reject rights for
+  that district via `ApplicationsController`'s routing check -, HeadOffice and Admin accounts),
+  password reset, and enable/disable login; search and pagination on every list
 - Real Gujarat location master (`Seed/locations-seed.json`): all 34 districts and ~250 talukas
   (English names only for now - the Gujarati field duplicates English as a placeholder; no village
   data). 17 districts that contain a state municipal corporation (Ahmedabad, Anand, Bhavnagar,
   Gandhinagar, Jamnagar, Junagadh, Kheda, Kutch, Mehsana, Morbi, Navsari, Porbandar, Rajkot, Surat,
-  Surendranagar, Vadodara, Valsad) are flagged `IsCorporation` and only get a DEO login (always
-  Urban routing, matching the POC's rule); the other 17 get both a DEO and a DPEO login.
+  Surendranagar, Vadodara, Valsad) are flagged `IsCorporation` and only get a login for whichever
+  office currently handles Urban (always Urban routing); the other 17 get logins for both.
 - **The application wizard** (`wwwroot/js/forms.js` + `apply.js`, ported from the POC's
   `js/forms.js`/`apply.js`), at `/apply?id=...`: every field of both official forms (section
   A trust, B fee/bank, C school/property, D facilities, declaration), with conditional fields,
@@ -106,8 +113,8 @@ Migrations apply automatically on startup (`db.Database.Migrate()` in `Program.c
   single scrollable page), that serves every role:
   - **Applicant**: status progress bar, the decision/appeal order summary once decided, the full
     read-only application (reusing `forms.js`'s `renderReadonly`), payment/history/transfer info,
-    and - after a rejection - the appeal form (representative + grounds; no file attachments, since
-    the backend doesn't model appeal documents separately from the main application's).
+    and - after a rejection - the appeal form (representative + grounds + optional supporting
+    attachments, PDF/JPG/PNG up to 2 MB each).
   - **Officer**: the same read-only application with each checklist document's approve/reject
     controls inline, the district decision panel (inspector details, outward order number,
     rejection reasons collected from the documents rejected above, approve disabled once any
@@ -119,29 +126,69 @@ Migrations apply automatically on startup (`db.Database.Migrate()` in `Program.c
   - Backend: `ApplicationDetailDto` now carries the full decision/appeal/payment/transfer/history
     trail (resolving each acting user's name in one batched lookup); `ApplicationHistoryEntry` now
     records who did what.
+- **Orders and certificates in the official format** (`/certificate?id=...&doc=district|appeal`,
+  `wwwroot/js/certificates.js`): ported from the POC's `certificate.html`/`js/certificates.js` -
+  generates the district approval order + recognition certificate, the district rejection order,
+  and the head office's appeal approval/rejection order, as printable A4 pages with the exact
+  bilingual (Gujarati/English) legal text from the supplied formats (standard conditions of
+  recognition, rejection reasons, appeal deadline notice). Always rendered in Gujarati, as the real
+  orders are. Linked from a "View order" button on each decision shown on the application details
+  page. Certificate numbers are generated client-side when a district decision approves.
+- **Fee receipt** (`/receipt?id=...`, `wwwroot/js/receipt.js`): ported from the POC's
+  `receipt.html`/`js/receipt.js` - a printable department-letterhead receipt (QR code via the
+  already-vendored `vendor/qrcode.js`, amount in words, the standard non-refundable note) using the
+  real `TransactionNo`/`ReceiptNo` the payment endpoint generates. Linked from the application
+  details page's payment panel and from the payment success screen. Drops the POC's canvas-drawn
+  PNG export, which only existed there to auto-attach the receipt as an application document - our
+  backend doesn't model a receipt that way.
+- **Appeal attachments**: the applicant can attach supporting files (PDF/JPG/PNG, up to 2 MB each)
+  to a rejected application while drafting the appeal, using the same presigned-URL document
+  storage as the main wizard, tagged with `SectionKey = "Appeal"` - no new entity/table needed.
+  Uploads and removals are only allowed in the window between a district rejection and the appeal
+  actually being filed (`ApplicationsController.CanUploadDocument`); once filed, the attachments
+  are a fixed part of the record, visible/downloadable by the applicant, the officer and head
+  office like any other document.
+- **User hard-delete**: `DELETE /api/admin/users/{id}` permanently removes a staff account, but
+  only if it has never acted as the decider/transferrer on any application (checked against
+  Decisions/History/Transfers) and isn't the admin's own account - otherwise it's refused with a
+  clear error, and disabling (lock/unlock, already supported) is the way to deactivate an account
+  with history. Wired into the Admin console's Staff & Users panel (`wwwroot/js/admin.js`).
+- **Form option masters** (`MasterOptionType`: Medium, Category, Act, DocRejectReason):
+  medium of instruction, school category, trust registration act, and document-rejection reasons
+  are now admin-managed data (`api/masters/options`, `Admin.cshtml`'s "Form Options" panel), the
+  same read-for-everyone/write-for-Admin pattern as the district/taluka/village master. Each option
+  has a stable, auto-generated `Code` (derived once from its English label, never shown or editable
+  directly) that is the value actually stored in an application's form data or a document's
+  rejection reason - admins can freely rename, reorder, add or deactivate options later without
+  corrupting how already-submitted applications resolve their stored values back to a label. The
+  application wizard (`forms.js`) and the application details page (`view.js`) read these options
+  live via `site.js`'s `DPE.masters`, fetched once at page boot alongside the location tree. This
+  also fixed a latent bug ported from the POC: document rejection reasons used to be looked up by
+  array index, so reordering the reasons would have silently corrupted every historical rejection's
+  displayed reason - lookup is now by the stable `Code` instead. Rural/Urban area and the standard
+  grade ranges stay hardcoded, since they're tied to routing/numeric logic elsewhere, not free-form
+  reference data. Verified end to end via the API: public read, Admin-only write, rename keeps the
+  code stable, deactivate hides an option from the public list while keeping it visible (and
+  restorable) in the admin list, and delete.
 
-Verified end to end via the API: the applicant flow above (create through payment), and two full
+Verified end to end via the API: the applicant flow above (create through payment), two full
 review lifecycles - (1) document rejected then re-approved, application transferred to another
 district's office, district decision approves it; (2) district decision rejects outright, the
 applicant appeals, head office approves the appeal - with the final `ApplicationDetailDto` showing
-the correct status, decisions and resolved decider names at each step. The wizard/payment/
-application pages' own JavaScript has not been clicked through in a real browser in this session -
-only exercised directly against the API - so please try the actual flows in the browser and report
-anything that misbehaves.
+the correct status, decisions and resolved decider names at each step - and a third lifecycle
+specifically for appeal attachments (upload refused before rejection, allowed and removable after
+rejection but before filing, refused again once filed, downloadable by head office afterward). The
+order/certificate and receipt rendering logic itself (`DPE_CERTS.render`, `DPE_RECEIPT.html`) was
+additionally run directly under Node against representative decisions and payments (district
+approval, rejection, appeal approval, appeal rejection, an `AddStd` approval, all four `docTitle`
+combinations, and a zero/missing payment amount), confirming no `undefined`/`NaN` leaks into the
+generated text. The wizard/payment/application/certificate/receipt pages' own JavaScript has not
+been clicked through in a real browser in this session - only exercised directly against the API
+and via that Node harness - so please try the actual flows in the browser and report anything that
+misbehaves.
 
 ## What's next
 
-- **Certificates/orders in the official format**: `certificate.html` + `js/certificates.js` in the
-  POC generate the approval/rejection/appeal orders and the recognition certificate as styled,
-  printable A4 documents. The application details page shows the same decision data as a plain
-  table today; the styled certificate/order documents themselves aren't ported yet.
-- **Fee receipt**: `receipt.html` + `js/receipt.js` (QR code, department letterhead format) - the
-  application details page shows the raw payment details today, not the formatted receipt.
 - **GSDC storage wiring**: once real GSDC S3-compatible credentials/endpoint exist, set
   `DocumentStorage:Provider` to `S3` and fill in `ServiceUrl`/`AccessKey`/`SecretKey`/`BucketName`
   in production config - no code changes needed.
-- **User management**: accounts can be disabled but not hard-deleted (kept as the safer default,
-  preserves the audit trail); add a delete endpoint only if you actually want that.
-- **Appeal documents**: the official POC lets an appellant attach supporting files to the appeal
-  itself; the backend only models `Representative`/`Grounds` for an appeal today, so this isn't
-  exposed - add an `Appeal`-scoped document type if that's actually needed.

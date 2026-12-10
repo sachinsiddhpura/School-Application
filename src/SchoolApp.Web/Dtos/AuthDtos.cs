@@ -6,4 +6,4 @@ public record RegisterRequest(string FullName, string Email, string Mobile, stri
 
 public record LoginRequest(string Email, string Password);
 
-public record AuthResponse(string Token, Guid UserId, string FullName, string Email, AppRole Role, Guid? DistrictId, OfficeType? Office);
+public record AuthResponse(string Token, Guid UserId, string FullName, string Email, AppRole Role, Guid? DistrictId, string? Office);

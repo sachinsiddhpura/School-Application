@@ -27,8 +27,8 @@ public class JwtTokenService
         };
         if (user.DistrictId.HasValue)
             claims.Add(new Claim("districtId", user.DistrictId.Value.ToString()));
-        if (user.OfficeType.HasValue)
-            claims.Add(new Claim("office", user.OfficeType.Value.ToString()));
+        if (!string.IsNullOrEmpty(user.OfficeCode))
+            claims.Add(new Claim("office", user.OfficeCode));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

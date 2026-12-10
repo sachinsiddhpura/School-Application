@@ -41,7 +41,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
 
         await _users.AddToRoleAsync(user, AppRole.Applicant.ToString());
-        return Ok(new AuthResponse(_jwt.CreateToken(user), user.Id, user.FullName, user.Email!, user.Role, user.DistrictId, user.OfficeType));
+        return Ok(new AuthResponse(_jwt.CreateToken(user), user.Id, user.FullName, user.Email!, user.Role, user.DistrictId, user.OfficeCode));
     }
 
     [HttpPost("login")]
@@ -53,6 +53,6 @@ public class AuthController : ControllerBase
         if (await _users.IsLockedOutAsync(user))
             return Unauthorized(new { error = "This account has been disabled by an administrator." });
 
-        return Ok(new AuthResponse(_jwt.CreateToken(user), user.Id, user.FullName, user.Email!, user.Role, user.DistrictId, user.OfficeType));
+        return Ok(new AuthResponse(_jwt.CreateToken(user), user.Id, user.FullName, user.Email!, user.Role, user.DistrictId, user.OfficeCode));
     }
 }

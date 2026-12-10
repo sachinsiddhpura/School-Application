@@ -13,7 +13,7 @@ public class Decision
 
     public Guid DecidedByUserId { get; set; }
     public ApplicationUser? DecidedBy { get; set; }
-    public OfficeType? Office { get; set; } // null for head office decisions
+    public string? OfficeCode { get; set; } // null for head office decisions
 
     public string OrderNo { get; set; } = string.Empty;
     public DateTime OutwardDate { get; set; }

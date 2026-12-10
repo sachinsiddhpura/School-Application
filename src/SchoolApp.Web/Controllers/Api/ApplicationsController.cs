@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +37,7 @@ public class ApplicationsController : ControllerBase
         if (district is null) return BadRequest(new { error = "Unknown district." });
 
         var areaType = district.IsCorporation ? AreaType.Urban : req.AreaType;
-        var office = areaType == AreaType.Urban ? OfficeType.Deo : OfficeType.Dpeo;
+        var office = await RouteOfficeFor(areaType);
 
         var app = new SchoolApplication
         {
@@ -52,7 +53,7 @@ public class ApplicationsController : ControllerBase
             TalukaId = req.TalukaId,
             VillageId = req.VillageId,
             RouteDistrictId = req.DistrictId,
-            RouteOffice = office,
+            RouteOfficeCode = office,
             FeeAmount = req.Type == ApplicationType.New1To5 || req.Type == ApplicationType.New6To8 ? FeeNewSchool : 0,
             FormDataJson = "{}"
         };
@@ -67,22 +68,22 @@ public class ApplicationsController : ControllerBase
     public async Task<ActionResult<List<ApplicationSummaryDto>>> Mine()
     {
         var uid = User.UserId();
-        var list = await _db.Applications.Include(a => a.District)
+        var list = await _db.Applications.Include(a => a.District).Include(a => a.Transfers)
             .Where(a => a.ApplicantId == uid).OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
-        return list.Select(ToSummary).ToList();
+        return await ToSummaryListAsync(list);
     }
 
     [HttpGet]
     [Authorize(Roles = $"{nameof(AppRole.Officer)},{nameof(AppRole.HeadOffice)},{nameof(AppRole.Admin)}")]
     public async Task<ActionResult<List<ApplicationSummaryDto>>> List()
     {
-        var q = _db.Applications.Include(a => a.District).AsQueryable();
+        var q = _db.Applications.Include(a => a.District).Include(a => a.Transfers).AsQueryable();
         var role = User.Role();
         if (role == AppRole.Officer)
         {
-            var did = User.DistrictId(); var office = User.Office();
-            q = q.Where(a => a.RouteDistrictId == did && a.RouteOffice == office
+            var did = User.DistrictId(); var office = User.OfficeCode();
+            q = q.Where(a => a.RouteDistrictId == did && a.RouteOfficeCode == office
                 && a.Status != ApplicationStatus.Draft && a.Status != ApplicationStatus.PaymentPending);
         }
         else if (role == AppRole.HeadOffice)
@@ -91,7 +92,7 @@ public class ApplicationsController : ControllerBase
         }
         // Admin sees every application, every status.
         var list = await q.OrderByDescending(a => a.CreatedAt).ToListAsync();
-        return list.Select(ToSummary).ToList();
+        return await ToSummaryListAsync(list);
     }
 
     [HttpGet("{id:guid}")]
@@ -140,12 +141,12 @@ public class ApplicationsController : ControllerBase
             var areaType = district.IsCorporation ? AreaType.Urban : (req.AreaType ?? app.AreaType);
             app.AreaType = areaType;
             app.RouteDistrictId = district.Id;
-            app.RouteOffice = areaType == AreaType.Urban ? OfficeType.Deo : OfficeType.Dpeo;
+            app.RouteOfficeCode = await RouteOfficeFor(areaType);
         }
         else if (req.AreaType is not null && req.AreaType != app.AreaType)
         {
             app.AreaType = req.AreaType.Value;
-            app.RouteOffice = app.AreaType == AreaType.Urban ? OfficeType.Deo : OfficeType.Dpeo;
+            app.RouteOfficeCode = await RouteOfficeFor(app.AreaType);
         }
         app.TalukaId = req.TalukaId;
         app.VillageId = req.VillageId;
@@ -164,7 +165,8 @@ public class ApplicationsController : ControllerBase
         var app = await _db.Applications.FindAsync(id);
         if (app is null) return NotFound();
         if (app.ApplicantId != User.UserId()) return Forbid();
-        if (app.Status != ApplicationStatus.Draft) return BadRequest(new { error = "Only a draft can be edited." });
+        if (!await CanUploadDocument(app, req.SectionKey))
+            return BadRequest(new { error = "Only a draft can be edited, or an appeal attachment added before the appeal is filed." });
 
         // One file per checklist key: replacing an upload reuses the same row instead of piling up duplicates.
         var existing = await _db.Documents.FirstOrDefaultAsync(d => d.ApplicationId == id && d.DocKey == req.DocKey);
@@ -201,10 +203,11 @@ public class ApplicationsController : ControllerBase
         var app = await _db.Applications.FindAsync(id);
         if (app is null) return NotFound();
         if (app.ApplicantId != User.UserId()) return Forbid();
-        if (app.Status != ApplicationStatus.Draft) return BadRequest(new { error = "Only a draft can be edited." });
 
         var doc = await _db.Documents.FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id);
         if (doc is null) return NotFound();
+        if (!await CanUploadDocument(app, doc.SectionKey))
+            return BadRequest(new { error = "Only a draft can be edited, or an appeal attachment removed before the appeal is filed." });
         await _storage.DeleteAsync(doc.StorageKey);
         _db.Documents.Remove(doc);
         await _db.SaveChangesAsync();
@@ -309,7 +312,7 @@ public class ApplicationsController : ControllerBase
             Kind = role == AppRole.Officer ? DecisionKind.District : DecisionKind.Appeal,
             Outcome = req.Outcome,
             DecidedByUserId = User.UserId(),
-            Office = role == AppRole.Officer ? User.Office() : null,
+            OfficeCode = role == AppRole.Officer ? User.OfficeCode() : null,
             OrderNo = req.OrderNo,
             OutwardDate = req.OutwardDate,
             DetailsJson = req.DetailsJson
@@ -339,20 +342,26 @@ public class ApplicationsController : ControllerBase
         if (app is null) return NotFound();
         if (!await CanAccess(app)) return Forbid();
         if (app.Status != ApplicationStatus.Submitted) return BadRequest(new { error = "Only a submitted application can be transferred." });
+        // Resolved to the option's own Code (rather than trusting the request's casing) so a later
+        // in-memory comparison against an officer's claim - e.g. CanAccess - is never fooled by a
+        // client sending "Dpeo" where the stored/claimed form is "dpeo".
+        var toOffice = await _db.MasterOptions.Where(o => o.Type == MasterOptionType.Office && o.Code == req.ToOffice && o.IsActive)
+            .Select(o => o.Code).FirstOrDefaultAsync();
+        if (toOffice is null) return BadRequest(new { error = "Unknown office." });
 
         _db.Transfers.Add(new Transfer
         {
             Id = Guid.NewGuid(),
             ApplicationId = id,
             FromDistrictId = app.RouteDistrictId,
-            FromOffice = app.RouteOffice,
+            FromOfficeCode = app.RouteOfficeCode,
             ToDistrictId = req.ToDistrictId,
-            ToOffice = req.ToOffice,
+            ToOfficeCode = toOffice,
             Reason = req.Reason,
             TransferredByUserId = User.UserId()
         });
         app.RouteDistrictId = req.ToDistrictId;
-        app.RouteOffice = req.ToOffice;
+        app.RouteOfficeCode = toOffice;
         AddHistory(app, "transferred", User.UserId(), req.Reason);
         await _db.SaveChangesAsync();
         return NoContent();
@@ -389,17 +398,39 @@ public class ApplicationsController : ControllerBase
 
     // ---------- helpers ----------
 
+    /// <summary>
+    /// The checklist documents can only be added/removed while the application is still a draft.
+    /// An appeal attachment is the one exception: the applicant can add supporting files to the
+    /// rejected application while filling in the appeal form, right up until it's actually filed
+    /// (after which the appeal, like the main application, is a fixed record).
+    /// </summary>
+    private async Task<bool> CanUploadDocument(SchoolApplication app, string sectionKey)
+    {
+        if (app.Status == ApplicationStatus.Draft) return true;
+        if (app.Status != ApplicationStatus.Rejected || sectionKey != "Appeal") return false;
+        return !await _db.Appeals.AnyAsync(a => a.ApplicationId == app.Id);
+    }
+
     private Task<bool> CanAccess(SchoolApplication app)
     {
         var role = User.Role();
         return Task.FromResult(role switch
         {
             AppRole.Applicant => app.ApplicantId == User.UserId(),
-            AppRole.Officer => app.RouteDistrictId == User.DistrictId() && app.RouteOffice == User.Office(),
+            AppRole.Officer => app.RouteDistrictId == User.DistrictId() && app.RouteOfficeCode == User.OfficeCode(),
             AppRole.HeadOffice => true,
             AppRole.Admin => true,
             _ => false
         });
+    }
+
+    /// <summary>Which office (by Code) currently handles a given area type, per the admin-configured
+    /// OfficeRoutingRule - falls back to the original "deo"/"dpeo" codes if no rule row exists yet
+    /// (e.g. a database that predates this feature and hasn't been re-seeded).</summary>
+    private async Task<string> RouteOfficeFor(AreaType areaType)
+    {
+        var code = await _db.OfficeRoutingRules.Where(r => r.AreaType == areaType).Select(r => r.OfficeCode).FirstOrDefaultAsync();
+        return code ?? (areaType == AreaType.Urban ? "deo" : "dpeo");
     }
 
     private async Task<string> GenerateAppNo(SchoolApplication app)
@@ -419,8 +450,36 @@ public class ApplicationsController : ControllerBase
     private void AddHistory(SchoolApplication app, string evt, Guid byUserId, string? note)
         => _db.HistoryEntries.Add(new ApplicationHistoryEntry { Id = Guid.NewGuid(), ApplicationId = app.Id, Event = evt, ByUserId = byUserId, ByName = User.Name(), Note = note });
 
-    private static ApplicationSummaryDto ToSummary(SchoolApplication a)
-        => new(a.Id, a.AppNo, a.Type, a.Status, a.SchoolName, a.District?.NameEn ?? "", a.CreatedAt, a.SubmittedAt);
+    /// <summary>Resolves the "transferred from" district name for a batch of summaries in one query,
+    /// same batching pattern as ToDetailAsync's NameOf for decided-by/transferred-by names.</summary>
+    private async Task<List<ApplicationSummaryDto>> ToSummaryListAsync(List<SchoolApplication> list)
+    {
+        var fromDistrictIds = list.SelectMany(a => a.Transfers).Select(t => t.FromDistrictId).Distinct().ToList();
+        var districtNames = fromDistrictIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await _db.Districts.Where(d => fromDistrictIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.NameEn);
+        return list.Select(a => ToSummary(a, districtNames)).ToList();
+    }
+
+    private static string? TrustNameOf(SchoolApplication a)
+    {
+        try
+        {
+            var data = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(a.FormDataJson);
+            if (data is not null && data.TryGetValue("trust_name", out var v) && v.ValueKind == JsonValueKind.String)
+                return v.GetString();
+        }
+        catch (JsonException) { /* malformed/empty draft data - no trust name yet */ }
+        return null;
+    }
+
+    private static ApplicationSummaryDto ToSummary(SchoolApplication a, Dictionary<Guid, string> fromDistrictNames)
+    {
+        var t = a.Transfers.OrderBy(x => x.TransferredAt).LastOrDefault();
+        return new(a.Id, a.AppNo, a.Type, a.Status, a.SchoolName, TrustNameOf(a), a.District?.NameEn ?? "", a.FeeAmount,
+            a.CreatedAt, a.SubmittedAt,
+            t is not null, t?.FromOfficeCode, t is not null && fromDistrictNames.TryGetValue(t.FromDistrictId, out var dn) ? dn : null, t?.Reason);
+    }
 
     // Decisions/transfers only store the acting user's id, not their name - resolved here in one
     // batched lookup rather than a per-row query or a migration to denormalize a name column.
@@ -436,17 +495,17 @@ public class ApplicationsController : ControllerBase
         string NameOf(Guid id) => names.TryGetValue(id, out var n) ? n : "";
 
         DecisionDto ToDecisionDto(Decision d)
-            => new(d.Id, d.Kind, d.Outcome, NameOf(d.DecidedByUserId), d.Office, d.OrderNo, d.OutwardDate, d.DetailsJson, d.DecidedAt);
+            => new(d.Id, d.Kind, d.Outcome, NameOf(d.DecidedByUserId), d.OfficeCode, d.OrderNo, d.OutwardDate, d.DetailsJson, d.DecidedAt);
 
         return new(a.Id, a.AppNo, a.Type, a.Status, a.SchoolName, a.Medium, a.SchoolType, a.AreaType,
             a.DistrictId, a.TalukaId, a.VillageId, a.FeeAmount, a.CurrentStep, a.ReachedStep, a.FormDataJson,
-            a.RouteDistrictId, a.RouteOffice,
+            a.RouteDistrictId, a.RouteOfficeCode,
             a.CreatedAt, a.SubmittedAt, a.Documents.Select(ToDocumentDto).ToList(),
             a.Decisions.OrderBy(d => d.DecidedAt).Select(ToDecisionDto).ToList(),
             a.Appeal is null ? null : new AppealDto(a.Appeal.Id, a.Appeal.No, a.Appeal.Seq, a.Appeal.Representative, a.Appeal.Grounds, a.Appeal.FiledAt,
                 a.Appeal.Decision is null ? null : ToDecisionDto(a.Appeal.Decision)),
             a.Payments.OrderBy(p => p.CreatedAt).Select(p => new PaymentDto(p.Id, p.Amount, p.Method, p.Status, p.TransactionNo, p.ReceiptNo, p.PaidAt)).ToList(),
-            a.Transfers.OrderBy(t => t.TransferredAt).Select(t => new TransferDto(t.Id, t.FromDistrictId, t.FromOffice, t.ToDistrictId, t.ToOffice, t.Reason, NameOf(t.TransferredByUserId), t.TransferredAt)).ToList(),
+            a.Transfers.OrderBy(t => t.TransferredAt).Select(t => new TransferDto(t.Id, t.FromDistrictId, t.FromOfficeCode, t.ToDistrictId, t.ToOfficeCode, t.Reason, NameOf(t.TransferredByUserId), t.TransferredAt)).ToList(),
             a.History.OrderBy(h => h.At).Select(h => new HistoryDto(h.Id, h.Event, h.Note, h.ByName, h.At)).ToList());
     }
 

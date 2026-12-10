@@ -1,0 +1,76 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order / certificate</title>
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/poc-css/style.css" asp-append-version="true">
+</head>
+<body class="cert-body" data-title="cert.docs">
+  <div class="cert-toolbar no-print">
+    <div class="container d-flex flex-wrap gap-2 justify-content-between align-items-center py-2">
+      <a id="backLink" href="/dashboard" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i><span data-i18n="view.back"></span></a>
+      <strong id="docTitle" class="text-white"></strong>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-light text-primary fw-semibold" onclick="window.print()"><i class="bi bi-printer me-1"></i><span data-i18n="cert.print"></span></button>
+      </div>
+    </div>
+  </div>
+  <main id="certArea" class="cert-wrap"></main>
+
+  <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
+  <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
+  <script src="~/js/i18n.js" asp-append-version="true"></script>
+  <script src="~/js/site.js" asp-append-version="true"></script>
+  <script src="~/js/forms.js" asp-append-version="true"></script>
+  <script src="~/js/certificates.js" asp-append-version="true"></script>
+  <script>
+    DPE.ready(function (s) {
+      var id = DPE.qs("id"), kind = DPE.qs("doc") === "appeal" ? "appeal" : "district";
+      if (!s) { window.location.href = "/?tab=login&next=" + encodeURIComponent(window.location.pathname + window.location.search); return; }
+      $("#backLink").attr("href", id ? "/application?id=" + encodeURIComponent(id) : DPE.homeFor(s.role));
+      if (!id) return;
+      DPE.useLang("gu"); // orders and certificates are always issued in Gujarati, regardless of the site language
+
+      function parseDecision(d) {
+        if (!d) return null;
+        var details = {};
+        try { details = JSON.parse(d.detailsJson || "{}"); } catch (e) { /* ignore */ }
+        return $.extend({ id: d.id, kind: d.kind, outcome: d.outcome, by: d.decidedByName, office: d.office,
+          orderNo: d.orderNo, outwardDate: d.outwardDate, decidedAt: d.decidedAt }, details);
+      }
+      function toModel(a) {
+        var decision = null;
+        $.each(a.decisions, function (_, d) { if (d.kind === "District") decision = parseDecision(d); });
+        var appeal = a.appeal ? $.extend({}, a.appeal, { decision: parseDecision(a.appeal.decision) }) : null;
+        return {
+          id: a.id, appNo: a.appNo, type: a.type, status: a.status,
+          routeDistrictId: a.routeDistrictId, routeOffice: a.routeOffice,
+          data: $.extend({
+            school_name: a.schoolName, medium: a.medium, category: a.schoolType,
+            district: a.districtId, taluka: a.talukaId || "", village: a.villageId || "", school_area: a.areaType
+          }, JSON.parse(a.formDataJson || "{}")),
+          decision: decision, appeal: appeal
+        };
+      }
+
+      DPE.api.get("/api/applications/" + id).then(function (a) {
+        var app = toModel(a);
+        var html = DPE_CERTS.render(app, kind);
+        if (!html) { $("#certArea").html('<div class="container py-5"><div class="alert alert-warning">' + DPE.esc(DPE.t("cert.none")) + "</div></div>"); return; }
+        $("#docTitle").text(DPE_CERTS.docTitle(app, kind));
+        document.title = DPE_CERTS.docTitle(app, kind) + " - " + app.appNo;
+        $("#certArea").html(html);
+      }).catch(function (err) {
+        $("#certArea").html('<div class="container py-5"><div class="alert alert-danger">' + DPE.esc(err && err.message ? err.message : DPE.t("view.notFound")) + "</div></div>");
+      });
+    });
+  </script>
+</body>
+</html>
