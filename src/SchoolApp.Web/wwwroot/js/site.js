@@ -106,11 +106,16 @@ var DPE = (function ($) {
   function api(method, path, body) {
     var s = session.get();
     var headers = { "Content-Type": "application/json" };
-    if (s && s.token) headers.Authorization = "Bearer " + s.token;
+    var hadToken = !!(s && s.token);
+    if (hadToken) headers.Authorization = "Bearer " + s.token;
     loadingStart();
     return fetch(path, { method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined })
       .then(function (res) {
-        if (res.status === 401) { session.clear(); window.location.href = "/?tab=login"; return $.Deferred().promise(); }
+        // A 401 on a request that carried a session token means that token is no longer valid
+        // (expired/signed out elsewhere) - bounce to login. A 401 with no token was never a session
+        // check in the first place (e.g. a wrong password on /api/auth/login): that is a normal
+        // business error and must flow to the caller's .catch(), not silently redirect.
+        if (res.status === 401 && hadToken) { session.clear(); window.location.href = "/?tab=login"; return new Promise(function () {}); }
         if (!res.ok) {
           return res.json().catch(function () { return {}; }).then(function (e) {
             throw new Error(e.error || (e.errors && e.errors.join(", ")) || "Something went wrong. Please try again.");
@@ -213,13 +218,19 @@ var DPE = (function ($) {
   }
 
   /* ---------------- dialogs (unchanged from the POC: pure Bootstrap-modal UI, no data layer) ---------------- */
-  var DLG_ICON = { success: "bi-check-circle-fill", danger: "bi-x-circle-fill", warning: "bi-exclamation-triangle-fill", info: "bi-info-circle-fill", primary: "bi-question-circle-fill" };
+  /* "primary" (plain forms/confirmations - add/edit district, transfer, reset password, confirm
+     approve/reject, etc.) gets no icon: the question-mark it used to show there read as "are you
+     confused?" rather than meaning anything, and it was on nearly every dialog in the app since
+     confirmBox() defaults to this type. success/danger/warning/info keep their icon since those do
+     convey something. */
+  var DLG_ICON = { success: "bi-check-circle-fill", danger: "bi-x-circle-fill", warning: "bi-exclamation-triangle-fill", info: "bi-info-circle-fill" };
   function dialog(opts) {
     opts = opts || {};
     var type = opts.type || "info", d = $.Deferred(), okd = false;
     var title = opts.title || t("dlg." + type);
+    var icon = DLG_ICON[type] ? '<i class="bi ' + DLG_ICON[type] + " text-" + type + ' fs-4"></i>' : "";
     var $m = $('<div class="modal fade dpe-dialog" tabindex="-1" aria-modal="true" role="dialog"><div class="modal-dialog modal-dialog-centered' + (opts.size ? " modal-" + opts.size : "") + '"><div class="modal-content">' +
-      '<div class="modal-header border-0 pb-0"><h5 class="modal-title d-flex align-items-center gap-2"><i class="bi ' + (DLG_ICON[type] || DLG_ICON.info) + " text-" + (type === "primary" ? "primary" : type) + ' fs-4"></i><span></span></h5>' +
+      '<div class="modal-header border-0 pb-0"><h5 class="modal-title d-flex align-items-center gap-2">' + icon + '<span></span></h5>' +
       '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
       '<div class="modal-body"><div class="dlg-msg"></div>' + (opts.body || "") + "</div>" +
       '<div class="modal-footer border-0 pt-0">' + (opts.cancel ? '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">' + esc(opts.cancel) + "</button>" : "") +

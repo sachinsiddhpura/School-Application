@@ -130,10 +130,10 @@
         var dest = next && /^\/[a-z]+(\?[\w=&%.\-]*)?$/i.test(next) ? next : DPE.homeFor(auth.role);
         DPE.notify("success", DPE.esc(T("login.welcome", { name: auth.fullName })), T("login.welcomeTitle"), 1200)
           .always(function () { window.location.href = dest; });
-      }).catch(function () {
+      }).catch(function (err) {
         $btn.prop("disabled", false);
         $p.addClass("is-invalid").removeClass("is-valid");
-        DPE.notify("danger", DPE.esc(T("login.invalid")), T("login.failTitle"));
+        DPE.notify("danger", DPE.esc((err && err.message) || T("login.invalid")), T("login.failTitle"));
       });
     });
 

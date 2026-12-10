@@ -28,32 +28,89 @@ in code rather than a fixed schema - like the POC, it's kept as a JSON document
 district, fee, dates). Documents, payments, decisions, appeals, transfers and history each get
 their own table since those need to be queried and reviewed individually.
 
-## Running it
+## Getting started (from a fresh clone, or after closing everything)
 
-No local .NET SDK or MySQL client is needed - only Docker and a MySQL server reachable at
-`localhost:3306` (already the case on this machine, with `root` / the password you provided).
+Nothing needs to be installed locally except Docker and MySQL itself - no .NET SDK, no Node, no EF
+tools. The app runs with `dotnet watch` inside the official SDK container, so `docker compose up`
+is the only thing that ever needs to be run.
+
+### Prerequisites (once per machine)
+
+1. **Docker Desktop**, installed and running (Windows: WSL2 backend; make sure it's actually
+   started - `docker compose` will fail with a connection error otherwise).
+2. **A MySQL server reachable at `localhost:3306`**. This is *not* containerized - the app reaches
+   it through `host.docker.internal`, which Docker Desktop resolves to the host machine
+   automatically. Any local MySQL install (MySQL Installer, XAMPP, etc.) works; you just need to
+   know its `root` password. Nothing needs to be created inside it in advance - migrations create
+   the `school_app` database itself the first time the app starts.
+
+### First-time setup (once per clone of the repo)
+
+`src/SchoolApp.Web/appsettings.Development.json` holds the real DB password and signing keys, so
+it's gitignored and never committed - closing/re-cloning the repo loses it, and it has to be
+recreated from the committed template:
+
+1. Copy the template - in PowerShell/cmd:
+   ```
+   copy src\SchoolApp.Web\appsettings.Development.json.example src\SchoolApp.Web\appsettings.Development.json
+   ```
+   in Git Bash/macOS/Linux:
+   ```
+   cp src/SchoolApp.Web/appsettings.Development.json.example src/SchoolApp.Web/appsettings.Development.json
+   ```
+   (or just duplicate the file in Explorer/Finder and rename it, dropping `.example`)
+2. Open the new file and fill in the three `CHANGE_ME` placeholders:
+   - `ConnectionStrings:Default`'s `password=` - your MySQL `root` password
+   - `Jwt:SigningKey` - any random string, at least 32 characters
+   - `DocumentStorage:SigningKey` - same, a different random string, at least 32 characters
+
+### Every time you want to run it
 
 ```
 docker compose up -d
 ```
 
 This builds/runs the app with `dotnet watch` inside the SDK container (hot reload on file
-changes) and serves it at **http://localhost:8090**. On first run it creates the `school_app`
-database, applies migrations, and seeds roles + the real Gujarat district/taluka master (see below)
-+ the same demo accounts the POC shipped with:
+changes), applies any pending EF Core migrations, re-seeds anything missing (roles, the Gujarat
+district/taluka master, demo accounts, form option masters - all idempotent, so existing data is
+never touched), and serves the site at **http://localhost:8090**.
 
-| Role | Login | Password |
-|---|---|---|
-| Applicant | `applicant@demo.in` | `Applicant@123` |
-| Officer (district) | `deo.<district>@demo.in` / `dpeo.<district>@demo.in` | `Officer@123` |
-| Head office | `headoffice@demo.in` | `Head@123` |
-| Admin | `admin@demo.in` | `Admin@123` |
+- The **first** start (or the first one after pulling new NuGet packages) restores packages and
+  builds from scratch, which can take a minute or two. Watch it come up with:
+  ```
+  docker compose logs -f app
+  ```
+  and look for `Now listening on: http://0.0.0.0:8080` - the site isn't ready until that line
+  appears (a request before then just hangs or connection-refuses).
+- Log in with any of the seeded demo accounts:
 
-Swagger UI (API reference) is at `/swagger` in Development.
+  | Role | Login | Password |
+  |---|---|---|
+  | Applicant | `applicant@demo.in` | `Applicant@123` |
+  | Officer (district) | `deo.<district>@demo.in` / `dpeo.<district>@demo.in` | `Officer@123` |
+  | Head office | `headoffice@demo.in` | `Head@123` |
+  | Admin | `admin@demo.in` | `Admin@123` |
 
-Config lives in `src/SchoolApp.Web/appsettings.Development.json`, which is **gitignored** (it
-holds the real DB password and signing keys) - copy `appsettings.Development.json.example` if you
-need to recreate it.
+- Swagger UI (API reference) is at `/swagger` in Development.
+
+### Stopping / closing it
+
+- `docker compose stop` pauses the container without removing it (fastest to resume later).
+- `docker compose down` stops and removes the container entirely. Either way, nothing is lost:
+  application data lives in your host MySQL server, and uploaded documents live on disk under
+  `./data/documents` (both outside the container) - the next `docker compose up -d` just picks up
+  where things left off.
+
+### Troubleshooting a first start
+
+- **"Cannot connect to the Docker daemon"** - Docker Desktop isn't running; start it and retry.
+- **App container keeps restarting / logs show a MySQL connection error** - the local MySQL server
+  isn't running, isn't on port 3306, or the password in `appsettings.Development.json` doesn't
+  match it.
+- **Port 8090 already in use** - something else is bound to it; change the `8090:8080` line in
+  `docker-compose.yml` to a free port (e.g. `8091:8080`) and use that instead.
+- **Blank page / connection refused right after `docker compose up -d`** - it's still building
+  (see "Every time you want to run it" above); give it a minute and check the logs.
 
 ### Generating a new EF Core migration
 

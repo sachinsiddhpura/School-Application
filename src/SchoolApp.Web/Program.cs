@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -20,10 +21,20 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services
     .AddIdentityCore<ApplicationUser>(o =>
     {
+        // Matches the complexity the registration form already advertises (auth.js's RX.password) -
+        // enforcing it only client-side would let a direct API call create a weak-password account.
         o.Password.RequiredLength = 8;
-        o.Password.RequireNonAlphanumeric = false;
-        o.Password.RequireUppercase = false;
+        o.Password.RequireNonAlphanumeric = true;
+        o.Password.RequireUppercase = true;
+        o.Password.RequireLowercase = true;
+        o.Password.RequireDigit = true;
         o.User.RequireUniqueEmail = true;
+        // Brute-force protection for login (see AuthController.Login's AccessFailedAsync/
+        // ResetAccessFailedCountAsync calls, which is what actually counts attempts - these options
+        // alone are inert without that).
+        o.Lockout.AllowedForNewUsers = true;
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<AppDbContext>()
@@ -68,6 +79,29 @@ builder.Services.AddAuthentication(options =>
 });
 builder.Services.AddAuthorization();
 
+// Per-IP throttling on login/register (see AuthController's [EnableRateLimiting("auth")]) - a
+// second layer in front of the per-account lockout above, since that only engages once an
+// attacker has guessed which emails exist; this limits the guessing itself, including against
+// accounts that don't exist (user enumeration / distributed credential stuffing).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Matches every other endpoint's { error: "..." } error shape, which the frontend's api()
+    // helper (site.js) already knows how to surface in an alert - without this a 429 has no body,
+    // and the user would just see a generic "Something went wrong" instead of the real reason.
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            "{\"error\":\"Too many attempts. Please wait a minute and try again.\"}", token);
+    };
+    // Partitioned by caller IP (not a single shared bucket) so one abusive client can't exhaust
+    // the quota for everyone else trying to log in.
+    options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions { Window = TimeSpan.FromMinutes(1), PermitLimit = 10, QueueLimit = 0 }));
+});
+
 builder.Services.AddControllersWithViews()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
@@ -92,9 +126,21 @@ else
     app.UseExceptionHandler("/Home/Error");
 }
 
+// Basic hardening headers on every response - cheap, and safe even behind whatever reverse proxy
+// fronts this in production (unlike HTTPS redirection/HSTS, which depend on how TLS is terminated
+// there and are left to that deployment's own config instead of being forced here).
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
+
 app.UseStaticFiles();
 app.UseRouting();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
