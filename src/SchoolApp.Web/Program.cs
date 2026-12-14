@@ -1,49 +1,28 @@
-using System.Text;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using SchoolApp.Domain.Entities;
-using SchoolApp.Infrastructure;
-using SchoolApp.Infrastructure.Storage;
+using Microsoft.AspNetCore.Authentication;
+using MySqlConnector;
+using SchoolApp.Common;
+using SchoolApp.Common.Storage;
+using SchoolApp.IService;
+using SchoolApp.MYSQL;
+using SchoolApp.Service;
 using SchoolApp.Web.Auth;
 using SchoolApp.Web.Seed;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Default")
+var rawConnectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Missing ConnectionStrings:Default");
+// GuidFormat=Char36 matches how the schema stores Guid columns (char(36) text - the same format
+// EF Core/Pomelo used before this restructuring) - without it MySqlConnector would read/write
+// Guids as raw binary and every query in SchoolApp.MYSQL would silently return nothing.
+var mysqlConnectionString = new MySqlConnectionStringBuilder(rawConnectionString) { GuidFormat = MySqlGuidFormat.Char36 }.ConnectionString;
+DapperConnection.ConnectionString = mysqlConnectionString;
+ErrorLogger.LogDirectory = Path.Combine(builder.Environment.ContentRootPath, "logs");
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
-
-builder.Services
-    .AddIdentityCore<ApplicationUser>(o =>
-    {
-        // Matches the complexity the registration form already advertises (auth.js's RX.password) -
-        // enforcing it only client-side would let a direct API call create a weak-password account.
-        o.Password.RequiredLength = 8;
-        o.Password.RequireNonAlphanumeric = true;
-        o.Password.RequireUppercase = true;
-        o.Password.RequireLowercase = true;
-        o.Password.RequireDigit = true;
-        o.User.RequireUniqueEmail = true;
-        // Brute-force protection for login (see AuthController.Login's AccessFailedAsync/
-        // ResetAccessFailedCountAsync calls, which is what actually counts attempts - these options
-        // alone are inert without that).
-        o.Lockout.AllowedForNewUsers = true;
-        o.Lockout.MaxFailedAccessAttempts = 5;
-        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    })
-    .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<AppDbContext>()
-    .AddSignInManager();
-
-builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
-builder.Services.Configure<S3DocumentStorageOptions>(builder.Configuration.GetSection("DocumentStorage"));
 builder.Services.Configure<LocalFileStorageOptions>(builder.Configuration.GetSection("DocumentStorage"));
-builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.Configure<S3DocumentStorageOptions>(builder.Configuration.GetSection("DocumentStorage"));
 
 // "Local" (default, dev): disk-backed storage served by FilesController's signed URLs.
 // "S3": GSDC's (or any) S3-compatible bucket, browser talks to it directly via presigned URLs.
@@ -57,32 +36,42 @@ else
     builder.Services.AddSingleton<IDocumentStorageService>(sp => sp.GetRequiredService<LocalFileDocumentStorageService>());
 }
 
-var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
-builder.Services.AddAuthentication(options =>
+// ---------- data access (SchoolApp.MYSQL) ----------
+builder.Services.AddScoped<UserRepository>();
+builder.Services.AddScoped<LocationRepository>();
+builder.Services.AddScoped<MasterOptionRepository>();
+builder.Services.AddScoped<ApplicationRepository>();
+builder.Services.AddScoped<DocumentRepository>();
+builder.Services.AddScoped<PaymentRepository>();
+builder.Services.AddScoped<DecisionRepository>();
+builder.Services.AddScoped<AppealRepository>();
+builder.Services.AddScoped<TransferRepository>();
+builder.Services.AddScoped<HistoryRepository>();
+
+// ---------- business logic (SchoolApp.Service) ----------
+builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IMasterService, MasterService>();
+builder.Services.AddScoped<IApplicationService, ApplicationService>();
+builder.Services.AddScoped<IFileService, FileService>();
+
+// ---------- session (replaces the old JWT bearer scheme - see SessionAuthenticationHandler) ----------
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(o =>
 {
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidIssuer = jwt.Issuer,
-        ValidateAudience = true,
-        ValidAudience = jwt.Audience,
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
-        ValidateLifetime = true,
-        ClockSkew = TimeSpan.FromMinutes(1)
-    };
+    o.IdleTimeout = TimeSpan.FromHours(8);
+    o.Cookie.HttpOnly = true;
+    o.Cookie.IsEssential = true;
 });
+
+builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, options => { });
 builder.Services.AddAuthorization();
 
 // Per-IP throttling on login/register (see AuthController's [EnableRateLimiting("auth")]) - a
-// second layer in front of the per-account lockout above, since that only engages once an
-// attacker has guessed which emails exist; this limits the guessing itself, including against
-// accounts that don't exist (user enumeration / distributed credential stuffing).
+// second layer in front of the per-account lockout in AccountService.LoginAsync, since that only
+// engages once an attacker has guessed which emails exist; this limits the guessing itself,
+// including against accounts that don't exist (user enumeration / distributed credential stuffing).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -103,16 +92,17 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddControllersWithViews()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
+// CREATE TABLE IF NOT EXISTS for every table (see Seed/schema.sql), then the same demo data as
+// before - the Dapper/raw-SQL replacement for EF Core's db.Database.Migrate() + DevSeeder.
+await SchemaInitializer.ApplyAsync(app.Environment);
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
     await DevSeeder.SeedAsync(scope.ServiceProvider);
 }
 
@@ -141,6 +131,8 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseRateLimiter();
+// Must run before UseAuthentication(): SessionAuthenticationHandler reads HttpContext.Session.
+app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
 

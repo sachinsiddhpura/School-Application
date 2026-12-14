@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SchoolApp.Common\SchoolApp.Common.csproj" />
+    <ProjectReference Include="..\SchoolApp.IService\SchoolApp.IService.csproj" />
+    <ProjectReference Include="..\SchoolApp.Model\SchoolApp.Model.csproj" />
+    <ProjectReference Include="..\SchoolApp.MYSQL\SchoolApp.MYSQL.csproj" />
+  </ItemGroup>
+
+</Project>

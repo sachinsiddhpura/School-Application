@@ -1,10 +1,23 @@
 using System.Security.Claims;
-using SchoolApp.Domain;
+using SchoolApp.Common;
+using SchoolApp.Model.Service;
 
 namespace SchoolApp.Web.Controllers.Api;
 
 public static class CurrentUserExtensions
 {
+    /// <summary>Bundles the claims below into the context object every IApplicationService /
+    /// IUserService method takes, since the Service layer has no ClaimsPrincipal of its own.</summary>
+    public static UserSessionModel Caller(this ClaimsPrincipal user) => new()
+    {
+        UserId = user.UserId(),
+        FullName = user.Name(),
+        Email = user.FindFirstValue(ClaimTypes.Email) ?? "",
+        Role = user.Role(),
+        DistrictId = user.DistrictId(),
+        OfficeCode = user.OfficeCode()
+    };
+
     public static Guid UserId(this ClaimsPrincipal user)
         => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub")!);
 

@@ -1,26 +1,42 @@
 # School Application Portal
 
 Rebuild of the Bootstrap POC (`school-app-poc/` reference: the original static HTML/jQuery
-prototype) as a real ASP.NET Core 8 application: MySQL via EF Core, REST API secured with JWT,
-and a document repository abstraction aimed at GSDC's object storage.
+prototype) as a real ASP.NET Core 8 application: MySQL via Dapper, a REST API secured with
+session-cookie auth, and a document repository abstraction aimed at GSDC's object storage.
+
+The project is laid out as six layered class libraries (Common/Model/IService/Service/MYSQL/Web),
+matching the structure used by other teams working on sibling GSDC projects.
 
 ## Stack
 
-- **Back-end**: ASP.NET Core 8 (C# 12), REST API with JWT bearer auth
-- **Front-end**: Razor views + Bootstrap 5.3 (porting the POC's pages is the next phase - see below)
-- **Database**: MySQL (Pomelo EF Core provider), migrations in `src/SchoolApp.Infrastructure/Migrations`
+- **Back-end**: ASP.NET Core 8 (C# 12), REST API with session-cookie auth
+- **Front-end**: Razor views + Bootstrap 5.3
+- **Database**: MySQL (via Dapper + MySqlConnector, inline parameterized SQL - no ORM). Schema is
+  hand-written in `src/SchoolApp.Web/Seed/schema.sql` and applied idempotently on every startup
 - **Document storage**: `IDocumentStorageService` - a local-disk + signed-URL provider for dev
   (`LocalFileDocumentStorageService`), an S3-compatible provider for GSDC in production
   (`S3DocumentStorageService`); same interface, swapped by config (`DocumentStorage:Provider`)
 
 ## Project layout
 
-- `src/SchoolApp.Domain` - entities and enums (SchoolApplication, Decision, Appeal, Transfer,
-  Payment, ApplicationDocument, District/Taluka/Village, ApplicationUser)
-- `src/SchoolApp.Infrastructure` - `AppDbContext` (ASP.NET Identity + the domain tables) and the
-  document storage providers
-- `src/SchoolApp.Web` - the ASP.NET Core host: API controllers (`Controllers/Api`), JWT issuing
-  (`Auth/`), DTOs, Razor views, and `Seed/DevSeeder.cs` (roles, district master, demo accounts)
+- `src/SchoolApp.Common` - cross-cutting utilities: `DapperConnection`, `ErrorLogger`,
+  `SessionWrapper` (typed session get/set), `ServiceResult`/`ServiceErrorKind`, `Enums.cs`, and the
+  document storage providers under `Storage/`
+- `src/SchoolApp.Model` - flat POCOs, no ORM attributes or navigation properties: master data
+  (`Master/`: District, Taluka, Village, MasterOption, OfficeRoutingRule), workflow entities
+  (`Service/`: UserModel, SchoolApplication, ApplicationDocument, Payment, Decision, Appeal,
+  Transfer), and API request/response records (`Dtos/`)
+- `src/SchoolApp.IService` - one interface per feature (`IAccountService`, `IUserService`,
+  `IMasterService`, `IApplicationService`, `IFileService`)
+- `src/SchoolApp.Service` - implementations of the above; this is where all workflow/business logic
+  (routing, status transitions, validation, lockout) lives
+- `src/SchoolApp.MYSQL` - one repository class per aggregate (`UserRepository`,
+  `LocationRepository`, `MasterOptionRepository`, `ApplicationRepository`, `DocumentRepository`,
+  `PaymentRepository`, `DecisionRepository`, `AppealRepository`, `TransferRepository`,
+  `HistoryRepository`), each using Dapper with inline parameterized SQL
+- `src/SchoolApp.Web` - the ASP.NET Core host: API controllers (`Controllers/Api`, now thin
+  wrappers over the `IService` interfaces), session auth handler (`Auth/`), Razor views, and
+  `Seed/schema.sql` + `Seed/DevSeeder.cs` (schema, district master, demo accounts)
 
 The form itself (sections A-D: trust, fee, school, facilities, declaration) has a field set defined
 in code rather than a fixed schema - like the POC, it's kept as a JSON document
@@ -41,8 +57,8 @@ is the only thing that ever needs to be run.
 2. **A MySQL server reachable at `localhost:3306`**. This is *not* containerized - the app reaches
    it through `host.docker.internal`, which Docker Desktop resolves to the host machine
    automatically. Any local MySQL install (MySQL Installer, XAMPP, etc.) works; you just need to
-   know its `root` password. Nothing needs to be created inside it in advance - migrations create
-   the `school_app` database itself the first time the app starts.
+   know its `root` password. Nothing needs to be created inside it in advance - `schema.sql` creates
+   the `school_app` database's tables itself the first time the app starts.
 
 ### First-time setup (once per clone of the repo)
 
@@ -59,10 +75,9 @@ recreated from the committed template:
    cp src/SchoolApp.Web/appsettings.Development.json.example src/SchoolApp.Web/appsettings.Development.json
    ```
    (or just duplicate the file in Explorer/Finder and rename it, dropping `.example`)
-2. Open the new file and fill in the three `CHANGE_ME` placeholders:
+2. Open the new file and fill in the two `CHANGE_ME` placeholders:
    - `ConnectionStrings:Default`'s `password=` - your MySQL `root` password
-   - `Jwt:SigningKey` - any random string, at least 32 characters
-   - `DocumentStorage:SigningKey` - same, a different random string, at least 32 characters
+   - `DocumentStorage:SigningKey` - any random string, at least 32 characters
 
 ### Every time you want to run it
 
@@ -71,9 +86,10 @@ docker compose up -d
 ```
 
 This builds/runs the app with `dotnet watch` inside the SDK container (hot reload on file
-changes), applies any pending EF Core migrations, re-seeds anything missing (roles, the Gujarat
-district/taluka master, demo accounts, form option masters - all idempotent, so existing data is
-never touched), and serves the site at **http://localhost:8090**.
+changes), applies `schema.sql` (`CREATE TABLE IF NOT EXISTS` - a no-op against a database that
+already has these tables), re-seeds anything missing (the Gujarat district/taluka master, demo
+accounts, form option masters - all idempotent, so existing data is never touched), and serves the
+site at **http://localhost:8090**.
 
 - The **first** start (or the first one after pulling new NuGet packages) restores packages and
   builds from scratch, which can take a minute or two. Watch it come up with:
@@ -112,17 +128,51 @@ never touched), and serves the site at **http://localhost:8090**.
 - **Blank page / connection refused right after `docker compose up -d`** - it's still building
   (see "Every time you want to run it" above); give it a minute and check the logs.
 
-### Generating a new EF Core migration
+## Running it without Docker
 
-```
-docker run --rm -v "${PWD}:/src" -v nuget-cache:/root/.nuget/packages -w /src mcr.microsoft.com/dotnet/sdk:8.0 bash -c "dotnet tool restore && dotnet dotnet-ef migrations add <Name> --project src/SchoolApp.Infrastructure --startup-project src/SchoolApp.Web --output-dir Migrations"
-```
+Everything above assumes Docker; it's not required - the app is an ordinary ASP.NET Core project
+and runs fine directly with the .NET SDK. This needs more installed locally, since nothing now
+runs inside a container for you.
 
-Migrations apply automatically on startup (`db.Database.Migrate()` in `Program.cs`).
+### Prerequisites
+
+1. **.NET 8 SDK** (not just the runtime) - https://dotnet.microsoft.com/download/dotnet/8.0.
+   Confirm with `dotnet --version` (should print `8.x`).
+2. **MySQL Server**, running and reachable at `localhost:3306`. Nothing needs to be created inside
+   it in advance - `schema.sql` creates the `school_app` database's tables the first time the app
+   starts.
+
+### Setup and run
+
+1. Create `src/SchoolApp.Web/appsettings.Development.json` from the committed template (same file
+   the Docker path uses - see "First-time setup" above for the copy command), then edit it:
+   - `ConnectionStrings:Default` - change `host.docker.internal` to `localhost` (that hostname only
+     resolves inside Docker; running natively, MySQL is just local), and set the real password.
+   - `DocumentStorage:SigningKey` - any random string, 32+ characters.
+   - `DocumentStorage:RootPath` - change from `/src/data/documents` (a path meant for the
+     container's filesystem) to a real folder on this machine, e.g. `C:\school-app-documents`.
+   - `DocumentStorage:PublicBaseUrl` - match whatever URL you run on below, e.g. `http://localhost:8090`.
+2. From the repo root:
+   ```
+   dotnet restore
+   dotnet run --project src/SchoolApp.Web/SchoolApp.Web.csproj --urls http://localhost:8090
+   ```
+   This applies `schema.sql` and seeds demo data automatically on first run, exactly like the
+   Docker path. Wait for `Now listening on: http://localhost:8090`, then open that URL; `Ctrl+C`
+   stops it. Log in with the same demo accounts listed above.
+
+### Changing the database schema
+
+There's no ORM and no migrations - edit `src/SchoolApp.Web/Seed/schema.sql` directly (it's a plain
+`CREATE TABLE IF NOT EXISTS` script, applied on every startup) and add any corresponding SQL to the
+relevant repository in `src/SchoolApp.MYSQL`. A table that already exists in a given database is
+left untouched, so changing a column on a database that already has data needs a manual `ALTER
+TABLE` run once against it (`schema.sql` only ever creates missing tables, it never alters existing
+ones).
 
 ## What's implemented
 
-- Registration/login issuing JWTs; roles: Applicant, Officer, HeadOffice, Admin
+- Registration/login via a session cookie; roles: Applicant, Officer, HeadOffice, Admin
 - District/taluka/village master (read for everyone, write for Admin)
 - Applicant: create an application, save the wizard's form data as a draft, request a signed
   upload URL per document, pay (which assigns the official application number and submits)
@@ -134,7 +184,7 @@ Migrations apply automatically on startup (`db.Database.Migrate()` in `Program.c
 - Full history trail per application
 - **Razor/Bootstrap UI, ported from the POC**: home page (login/register), a shared applications
   list at `/dashboard` (Applicant), `/officer`, `/headoffice`, `/admin`, all driven by the REST API
-  with a JWT kept client-side (`wwwroot/js/site.js`, `auth.js`, `dashboard.js`)
+  over the session cookie (`wwwroot/js/site.js`, `auth.js`, `dashboard.js`)
 - **Admin console** (`wwwroot/js/admin.js`, on the `/admin` page): district > taluka > village
   master (add/edit/delete at each level; a place used by an application can't be deleted; adding a
   district auto-creates a demo login for whichever office currently handles Urban and, unless it's

@@ -1,8 +1,8 @@
 ﻿/*
- * Shared code for every page: REST API client, JWT session, language toggle, navbar/footer and
- * small helpers. This replaces the POC's js/core.js data-store layer (a single JSON blob synced
- * via /api/db) with calls to the real REST API; the chrome/dialog/i18n utilities below are kept
- * close to the original so pages ported from the POC need minimal changes.
+ * Shared code for every page: REST API client, session-cookie auth, language toggle, navbar/footer
+ * and small helpers. This replaces the POC's js/core.js data-store layer (a single JSON blob
+ * synced via /api/db) with calls to the real REST API; the chrome/dialog/i18n utilities below are
+ * kept close to the original so pages ported from the POC need minimal changes.
  */
 var DPE = (function ($) {
   "use strict";
@@ -64,7 +64,11 @@ var DPE = (function ($) {
     $(document).trigger("dpe:lang", [lang]);
   }
 
-  /* ---------------- session (JWT) ---------------- */
+  /* ---------------- session ----------------
+     The actual authority is a server-side session cookie now (see AuthController), sent
+     automatically on every same-origin fetch; what's cached here is just the profile the UI shows
+     (name/role/district/office) and a flag that a login happened, so the api() helper below can
+     tell a real "your session expired" 401 apart from a login endpoint's own "wrong password" 401. */
   var session = {
     get: function () {
       try {
@@ -74,7 +78,7 @@ var DPE = (function ($) {
     },
     set: function (auth, remember) {
       var data = JSON.stringify({
-        token: auth.token, id: auth.userId, name: auth.fullName, email: auth.email,
+        id: auth.userId, name: auth.fullName, email: auth.email,
         role: auth.role, districtId: auth.districtId || null, office: auth.office || null
       });
       try { (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, data); } catch (e) { /* ignore */ }
@@ -104,18 +108,16 @@ var DPE = (function ($) {
 
   /* ---------------- REST API client ---------------- */
   function api(method, path, body) {
-    var s = session.get();
+    var wasLoggedIn = !!session.get();
     var headers = { "Content-Type": "application/json" };
-    var hadToken = !!(s && s.token);
-    if (hadToken) headers.Authorization = "Bearer " + s.token;
     loadingStart();
-    return fetch(path, { method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined })
+    return fetch(path, { method: method, headers: headers, credentials: "same-origin", body: body !== undefined ? JSON.stringify(body) : undefined })
       .then(function (res) {
-        // A 401 on a request that carried a session token means that token is no longer valid
-        // (expired/signed out elsewhere) - bounce to login. A 401 with no token was never a session
-        // check in the first place (e.g. a wrong password on /api/auth/login): that is a normal
-        // business error and must flow to the caller's .catch(), not silently redirect.
-        if (res.status === 401 && hadToken) { session.clear(); window.location.href = "/?tab=login"; return new Promise(function () {}); }
+        // A 401 while the client believed it was logged in means the session cookie is no longer
+        // valid (expired/cleared server-side) - bounce to login. A 401 while it didn't was never a
+        // session check in the first place (e.g. a wrong password on /api/auth/login): that is a
+        // normal business error and must flow to the caller's .catch(), not silently redirect.
+        if (res.status === 401 && wasLoggedIn) { session.clear(); window.location.href = "/?tab=login"; return new Promise(function () {}); }
         if (!res.ok) {
           return res.json().catch(function () { return {}; }).then(function (e) {
             throw new Error(e.error || (e.errors && e.errors.join(", ")) || "Something went wrong. Please try again.");
@@ -326,7 +328,11 @@ var DPE = (function ($) {
     applyI18n();
 
     $(document).on("click", "#langToggle", function () { setLang(lang === "en" ? "gu" : "en"); });
-    $(document).on("click", "#logoutBtn", function () { session.clear(); window.location.href = "/"; });
+    $(document).on("click", "#logoutBtn", function () {
+      // Actually ends the server-side session (see AuthController.Logout) - clearing the local
+      // cache alone would leave the session cookie valid, since the browser sends it on its own.
+      API.post("/api/auth/logout").catch(function () {}).then(function () { session.clear(); window.location.href = "/"; });
+    });
     $(document).on("click", ".password-toggle", function () {
       var $input = $("#" + $(this).data("target"));
       var show = $input.attr("type") === "password";

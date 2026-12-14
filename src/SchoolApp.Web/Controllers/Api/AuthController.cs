@@ -1,10 +1,9 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using SchoolApp.Domain;
-using SchoolApp.Domain.Entities;
-using SchoolApp.Web.Auth;
-using SchoolApp.Web.Dtos;
+using SchoolApp.Common;
+using SchoolApp.IService;
+using SchoolApp.Model.Dtos;
+using SchoolApp.Model.Service;
 
 namespace SchoolApp.Web.Controllers.Api;
 
@@ -13,13 +12,11 @@ namespace SchoolApp.Web.Controllers.Api;
 [EnableRateLimiting("auth")]
 public class AuthController : ControllerBase
 {
-    private readonly UserManager<ApplicationUser> _users;
-    private readonly JwtTokenService _jwt;
+    private readonly IAccountService _account;
 
-    public AuthController(UserManager<ApplicationUser> users, JwtTokenService jwt)
+    public AuthController(IAccountService account)
     {
-        _users = users;
-        _jwt = jwt;
+        _account = account;
     }
 
     /// <summary>Public self-registration always creates an Applicant account. Staff accounts
@@ -27,56 +24,40 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest req)
     {
-        if (await _users.FindByEmailAsync(req.Email) is not null)
-            return Conflict(new { error = "An account with this email already exists." });
-
-        var user = new ApplicationUser
-        {
-            UserName = req.Email,
-            Email = req.Email,
-            FullName = req.FullName,
-            PhoneNumber = req.Mobile,
-            Role = AppRole.Applicant
-        };
-        var result = await _users.CreateAsync(user, req.Password);
-        if (!result.Succeeded)
-            return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
-
-        await _users.AddToRoleAsync(user, AppRole.Applicant.ToString());
-        return Ok(new AuthResponse(_jwt.CreateToken(user), user.Id, user.FullName, user.Email!, user.Role, user.DistrictId, user.OfficeCode));
+        var result = await _account.RegisterAsync(req);
+        if (result.Success) SignIn(result.Value!);
+        return this.ToActionResult(result);
     }
 
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest req)
     {
-        var user = await _users.FindByEmailAsync(req.Email);
-        if (user is null)
-            return Unauthorized(new { error = "Invalid email or password." });
-
-        // Checked before the password so an admin-disabled account (locked out until
-        // DateTimeOffset.MaxValue by UsersController.ToggleLock) never gets a fresh attempt counted
-        // against it, and a brute-force lockout from repeated bad guesses below is itself enforced
-        // here on the next attempt. The two share the same LockoutEnd mechanism, told apart only by
-        // whether it's the sentinel "forever" value, so the message can stay accurate for each.
-        if (await _users.IsLockedOutAsync(user))
-        {
-            var until = await _users.GetLockoutEndDateAsync(user);
-            var msg = until == DateTimeOffset.MaxValue
-                ? "This account has been disabled by an administrator."
-                : "Too many failed attempts. This account is temporarily locked - please try again later.";
-            return Unauthorized(new { error = msg });
-        }
-
-        if (!await _users.CheckPasswordAsync(user, req.Password))
-        {
-            // Without this, IsLockedOutAsync above could never go true - CheckPasswordAsync alone
-            // (unlike SignInManager.CheckPasswordSignInAsync) does not track failed attempts, so
-            // login had no brute-force protection at all despite the lockout check already present.
-            await _users.AccessFailedAsync(user);
-            return Unauthorized(new { error = "Invalid email or password." });
-        }
-        await _users.ResetAccessFailedCountAsync(user);
-
-        return Ok(new AuthResponse(_jwt.CreateToken(user), user.Id, user.FullName, user.Email!, user.Role, user.DistrictId, user.OfficeCode));
+        var result = await _account.LoginAsync(req);
+        if (result.Success) SignIn(result.Value!);
+        return this.ToActionResult(result);
     }
+
+    /// <summary>
+    /// Actually invalidates the server-side session - unlike the old JWT scheme (where "logout"
+    /// was purely client-side, since a bearer token was never sent unless the client chose to), a
+    /// session rides on a cookie the browser keeps sending on its own, so the client must call this
+    /// to really end it (see site.js's logout handler).
+    /// </summary>
+    [HttpPost("logout")]
+    public IActionResult Logout()
+    {
+        HttpContext.Session.Clear();
+        return NoContent();
+    }
+
+    private void SignIn(AuthResponse auth)
+        => HttpContext.Session.Set(SessionKeys.CurrentUser, new UserSessionModel
+        {
+            UserId = auth.UserId,
+            FullName = auth.FullName,
+            Email = auth.Email,
+            Role = auth.Role,
+            DistrictId = auth.DistrictId,
+            OfficeCode = auth.Office
+        });
 }
