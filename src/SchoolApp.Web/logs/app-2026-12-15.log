@@ -1,0 +1,37 @@
+[2026-12-15T08:44:23.2343133Z] ERROR . - Error in exec => CREATE TABLE IF NOT EXISTS AspNetUsers (
+    Id char(36) NOT NULL PRIMARY KEY,
+    FullName longtext NOT NULL,
+    Email varchar(256) NULL,
+    NormalizedEmail varchar(256) NULL,
+    UserName varchar(256) NULL,
+    NormalizedUserName varchar(256) NULL,
+    PasswordHash longtext NULL,
+    PhoneNumber longtext NULL,
+    PhoneNumberConfirmed tinyint(1) NOT NULL DEFAULT 0,
+    EmailConfirmed tinyint(1) NOT NULL DEFAULT 0,
+    TwoFactorEnabled tinyint(1) NOT NULL DEFAULT 0,
+    LockoutEnabled tinyint(1) NOT NULL DEFAULT 1,
+    LockoutEnd datetime(6) NULL,
+    AccessFailedCount int NOT NULL DEFAULT 0,
+    ConcurrencyStamp longtext NULL,
+    SecurityStamp longtext NULL,
+    Role int NOT NULL,
+    DistrictId char(36) NULL,
+    OfficeCode longtext NULL,
+    CreatedAt datetime(6) NOT NULL,
+    UNIQUE KEY IX_AspNetUsers_NormalizedUserName (NormalizedUserName),
+    KEY IX_AspNetUsers_NormalizedEmail (NormalizedEmail),
+    KEY IX_AspNetUsers_DistrictId (DistrictId)
+)
+MySqlConnector.MySqlException (0x80004005): Unable to connect to any of the specified MySQL hosts.
+   at MySqlConnector.Core.ServerSession.OpenTcpSocketAsync(ConnectionSettings cs, ILoadBalancer loadBalancer, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1080
+   at MySqlConnector.Core.ServerSession.ConnectAsync(ConnectionSettings cs, MySqlConnection connection, Int64 startingTimestamp, ILoadBalancer loadBalancer, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 422
+   at MySqlConnector.Core.ConnectionPool.ConnectSessionAsync(MySqlConnection connection, Action`4 logMessage, Int64 startingTimestamp, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ConnectionPool.cs:line 427
+   at MySqlConnector.Core.ConnectionPool.ConnectSessionAsync(MySqlConnection connection, Action`4 logMessage, Int64 startingTimestamp, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ConnectionPool.cs:line 432
+   at MySqlConnector.Core.ConnectionPool.GetSessionAsync(MySqlConnection connection, Int64 startingTimestamp, Int32 timeoutMilliseconds, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ConnectionPool.cs:line 109
+   at MySqlConnector.Core.ConnectionPool.GetSessionAsync(MySqlConnection connection, Int64 startingTimestamp, Int32 timeoutMilliseconds, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ConnectionPool.cs:line 142
+   at MySqlConnector.MySqlConnection.CreateSessionAsync(ConnectionPool pool, Int64 startingTimestamp, Activity activity, Nullable`1 ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlConnection.cs:line 1056
+   at MySqlConnector.MySqlConnection.OpenAsync(Nullable`1 ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlConnection.cs:line 556
+   at Dapper.SqlMapper.ExecuteImplAsync(IDbConnection cnn, CommandDefinition command, Object param) in /_/Dapper/SqlMapper.Async.cs:line 661
+   at SchoolApp.Common.DapperConnection.ExecuteAsync(String sql, Object param) in /src/src/SchoolApp.Common/DapperConnection.cs:line 68
+   at SchoolApp.Common.DapperConnection.ExecuteAsync(String sql, Object param) in /src/src/SchoolApp.Common/DapperConnection.cs:line 68

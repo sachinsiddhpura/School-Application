@@ -38,7 +38,7 @@ public class UserModel
 
 /// <summary>Written into the session on login (see SessionWrapper) - the session-cookie equivalent
 /// of what used to be the JWT's claims payload.</summary>
-public class UserSessionModel
+public class SessionUserModel
 {
     public Guid UserId { get; set; }
     public string FullName { get; set; } = string.Empty;

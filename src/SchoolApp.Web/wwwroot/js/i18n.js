@@ -1281,3 +1281,58 @@ Object.assign(window.DPE_I18N.gu, {
  "search.ph": "શોધો…",
  "err.requiredShort": "ફરજિયાત"
 });
+
+/* home page: notices ticker, hero banner, dignitaries/workflow/FAQ section headings and footer -
+   wording matched to the user's own POC (Downloads/schoolapp/js/i18n.js) */
+Object.assign(window.DPE_I18N.en, {
+ "nav.faq": "FAQ",
+ "footer.demo": "Design & Develop by Gujarat Informatics Limited",
+
+ "banner.badge": "Education Department, Government of Gujarat",
+ "banner.title": "Recognition for non-grant private primary schools, fully online",
+ "banner.sub": "One portal for trusts to apply, upload documents, pay the fee and receive the order from the District Education Office.",
+ "banner.f1": "Fee for a new school", "banner.f1v": "₹25,000",
+ "banner.f2": "Fee per additional class", "banner.f2v": "₹5,000",
+ "banner.f3": "Application and tracking", "banner.f3v": "100% online",
+ "banner.notices": "Notices",
+
+ "dig.title": "Our dignitaries",
+ "dig.sub": "Leadership guiding school education in Gujarat.",
+
+ "wf.title": "How the application works",
+ "wf.sub": "Six simple steps from registration to your order.",
+
+ "faq.title": "Frequently asked questions",
+ "faq.sub": "Quick answers before you start your application.",
+
+ "foot.links": "Quick links",
+ "foot.affidavit": "Sample undertaking affidavit (PDF)",
+ "foot.contact": "Contact us",
+ "foot.top": "Back to top"
+});
+Object.assign(window.DPE_I18N.gu, {
+ "nav.faq": "પ્રશ્નોત્તરી",
+ "footer.demo": "Design & Develop by Gujarat Informatics Limited",
+
+ "banner.badge": "શિક્ષણ વિભાગ, ગુજરાત સરકાર",
+ "banner.title": "બિનઅનુદાનિત ખાનગી પ્રાથમિક શાળાઓની માન્યતા, સંપૂર્ણ ઓનલાઇન",
+ "banner.sub": "ટ્રસ્ટ માટે એક જ પોર્ટલ: અરજી કરો, દસ્તાવેજો અપલોડ કરો, ફી ભરો અને જિલ્લા શિક્ષણ કચેરીનો હુકમ મેળવો.",
+ "banner.f1": "નવી શાળા માટે ફી", "banner.f1v": "₹૨૫,૦૦૦",
+ "banner.f2": "વધારાના વર્ગ દીઠ ફી", "banner.f2v": "₹૫,૦૦૦",
+ "banner.f3": "અરજી અને સ્થિતિ જાણવી", "banner.f3v": "૧૦૦% ઓનલાઇન",
+ "banner.notices": "સૂચનાઓ",
+
+ "dig.title": "અમારા મહાનુભાવો",
+ "dig.sub": "ગુજરાતમાં શાળા શિક્ષણનું માર્ગદર્શન કરતું નેતૃત્વ.",
+
+ "wf.title": "અરજીની પ્રક્રિયા",
+ "wf.sub": "નોંધણીથી હુકમ સુધીના છ સરળ પગલાં.",
+
+ "faq.title": "વારંવાર પૂછાતા પ્રશ્નો",
+ "faq.sub": "અરજી શરૂ કરતાં પહેલાં ઝડપી જવાબો.",
+
+ "foot.links": "ઝડપી લિંક્સ",
+ "foot.affidavit": "નમૂનારૂપ બાહેંધરી સોગંદનામું (PDF)",
+ "foot.contact": "સંપર્ક કરો",
+ "foot.top": "ઉપર જાઓ"
+});

@@ -4,52 +4,37 @@ using SchoolApp.Common.Storage;
 using SchoolApp.IService;
 using SchoolApp.Model.Dtos;
 using SchoolApp.Model.Service;
-using SchoolApp.MYSQL;
 
 namespace SchoolApp.Service;
 
 public class ApplicationService : IApplicationService
 {
-    private readonly ApplicationRepository _applications;
-    private readonly DocumentRepository _documents;
-    private readonly PaymentRepository _payments;
-    private readonly DecisionRepository _decisions;
-    private readonly AppealRepository _appeals;
-    private readonly TransferRepository _transfers;
-    private readonly HistoryRepository _history;
-    private readonly LocationRepository _locations;
-    private readonly MasterOptionRepository _options;
-    private readonly UserRepository _users;
+    private readonly IDistrictMasterService _districts;
+    private readonly IMasterOptionService _options;
     private readonly IDocumentStorageService _storage;
 
     private const decimal FeeNewSchool = 25000m;
 
-    public ApplicationService(ApplicationRepository applications, DocumentRepository documents, PaymentRepository payments,
-        DecisionRepository decisions, AppealRepository appeals, TransferRepository transfers, HistoryRepository history,
-        LocationRepository locations, MasterOptionRepository options, UserRepository users, IDocumentStorageService storage)
+    private const string ApplicationColumns = @"Id, AppNo, Type, Status, ApplicantId, SchoolName, Medium, SchoolType, AreaType,
+        DistrictId, TalukaId, VillageId, RouteDistrictId, RouteOfficeCode, FeeAmount,
+        CurrentStep, ReachedStep, FormDataJson, CreatedAt, UpdatedAt, SubmittedAt";
+
+    public ApplicationService(IDistrictMasterService districts, IMasterOptionService options, IDocumentStorageService storage)
     {
-        _applications = applications;
-        _documents = documents;
-        _payments = payments;
-        _decisions = decisions;
-        _appeals = appeals;
-        _transfers = transfers;
-        _history = history;
-        _locations = locations;
+        _districts = districts;
         _options = options;
-        _users = users;
         _storage = storage;
     }
 
     // ---------- create / list / get ----------
 
-    public async Task<ServiceResult<ApplicationDetailDto>> CreateAsync(UserSessionModel caller, CreateApplicationRequest req)
+    public async Task<ServiceResult<ApplicationDetailDto>> CreateAsync(SessionUserModel caller, CreateApplicationRequest req)
     {
-        var district = await _locations.GetDistrictAsync(req.DistrictId);
+        var district = await _districts.GetAsync(req.DistrictId);
         if (district is null) return ServiceResult<ApplicationDetailDto>.Fail(ServiceErrorKind.BadRequest, "Unknown district.");
 
         var areaType = district.IsCorporation ? AreaType.Urban : req.AreaType;
-        var office = await RouteOfficeForAsync(areaType);
+        var office = await _options.RouteOfficeCodeAsync(areaType);
 
         var app = new SchoolApplication
         {
@@ -71,31 +56,44 @@ public class ApplicationService : IApplicationService
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
-        await _applications.InsertAsync(app);
+        await InsertApplicationAsync(app);
         await AddHistoryAsync(app.Id, "created", caller, "Application created");
         return ServiceResult<ApplicationDetailDto>.Ok(await ToDetailAsync(app));
     }
 
-    public async Task<List<ApplicationSummaryDto>> MineAsync(UserSessionModel caller)
+    public async Task<List<ApplicationSummaryDto>> MineAsync(SessionUserModel caller)
     {
-        var list = await _applications.ListByApplicantAsync(caller.UserId);
+        var list = (await DapperConnection.QueryAsync<SchoolApplication>(
+            $"SELECT {ApplicationColumns} FROM Applications WHERE ApplicantId = @ApplicantId ORDER BY CreatedAt DESC",
+            new { ApplicantId = caller.UserId })).ToList();
         return await ToSummaryListAsync(list);
     }
 
-    public async Task<List<ApplicationSummaryDto>> ListAsync(UserSessionModel caller)
+    public async Task<List<ApplicationSummaryDto>> ListAsync(SessionUserModel caller)
     {
         var list = caller.Role switch
         {
-            AppRole.Officer => await _applications.ListForOfficerAsync(caller.DistrictId ?? Guid.Empty, caller.OfficeCode ?? ""),
-            AppRole.HeadOffice => await _applications.ListForHeadOfficeAsync(),
-            _ => await _applications.ListAllAsync() // Admin sees every application, every status.
+            AppRole.Officer => (await DapperConnection.QueryAsync<SchoolApplication>(
+                $@"SELECT {ApplicationColumns} FROM Applications
+                   WHERE RouteDistrictId = @DistrictId AND RouteOfficeCode = @OfficeCode
+                     AND Status NOT IN (@Draft, @PaymentPending)
+                   ORDER BY CreatedAt DESC",
+                new { DistrictId = caller.DistrictId ?? Guid.Empty, OfficeCode = caller.OfficeCode ?? "", Draft = ApplicationStatus.Draft, PaymentPending = ApplicationStatus.PaymentPending })).ToList(),
+            AppRole.HeadOffice => (await DapperConnection.QueryAsync<SchoolApplication>(
+                $@"SELECT {ApplicationColumns} FROM Applications
+                   WHERE Status IN (@AppealSubmitted, @AppealApproved, @AppealRejected)
+                   ORDER BY CreatedAt DESC",
+                new { AppealSubmitted = ApplicationStatus.AppealSubmitted, AppealApproved = ApplicationStatus.AppealApproved, AppealRejected = ApplicationStatus.AppealRejected })).ToList(),
+            // Admin sees every application, every status.
+            _ => (await DapperConnection.QueryAsync<SchoolApplication>(
+                $"SELECT {ApplicationColumns} FROM Applications ORDER BY CreatedAt DESC")).ToList()
         };
         return await ToSummaryListAsync(list);
     }
 
-    public async Task<ServiceResult<ApplicationDetailDto>> GetAsync(Guid id, UserSessionModel caller)
+    public async Task<ServiceResult<ApplicationDetailDto>> GetAsync(Guid id, SessionUserModel caller)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<ApplicationDetailDto>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (!CanAccess(app, caller)) return ServiceResult<ApplicationDetailDto>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         return ServiceResult<ApplicationDetailDto>.Ok(await ToDetailAsync(app));
@@ -103,9 +101,9 @@ public class ApplicationService : IApplicationService
 
     // ---------- applicant wizard ----------
 
-    public async Task<ServiceResult<object?>> SaveAsync(Guid id, UserSessionModel caller, SaveApplicationRequest req)
+    public async Task<ServiceResult<object?>> SaveAsync(Guid id, SessionUserModel caller, SaveApplicationRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (app.ApplicantId != caller.UserId) return ServiceResult<object?>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         if (app.Status != ApplicationStatus.Draft) return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "Only a draft can be edited.");
@@ -123,32 +121,32 @@ public class ApplicationService : IApplicationService
         // to the matching district officer, the same rule CreateAsync uses.
         if (req.DistrictId is not null && req.DistrictId != app.DistrictId)
         {
-            var district = await _locations.GetDistrictAsync(req.DistrictId.Value);
+            var district = await _districts.GetAsync(req.DistrictId.Value);
             if (district is null) return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "Unknown district.");
             app.DistrictId = district.Id;
             var areaType = district.IsCorporation ? AreaType.Urban : (req.AreaType ?? app.AreaType);
             app.AreaType = areaType;
             app.RouteDistrictId = district.Id;
-            app.RouteOfficeCode = await RouteOfficeForAsync(areaType);
+            app.RouteOfficeCode = await _options.RouteOfficeCodeAsync(areaType);
         }
         else if (req.AreaType is not null && req.AreaType != app.AreaType)
         {
             app.AreaType = req.AreaType.Value;
-            app.RouteOfficeCode = await RouteOfficeForAsync(app.AreaType);
+            app.RouteOfficeCode = await _options.RouteOfficeCodeAsync(app.AreaType);
         }
         app.TalukaId = req.TalukaId;
         app.VillageId = req.VillageId;
 
         app.UpdatedAt = DateTime.UtcNow;
-        await _applications.UpdateAsync(app);
+        await UpdateApplicationAsync(app);
         return ServiceResult.Ok();
     }
 
     // ---------- documents ----------
 
-    public async Task<ServiceResult<RequestUploadUrlResponse>> RequestUploadUrlAsync(Guid id, UserSessionModel caller, RequestUploadUrlRequest req)
+    public async Task<ServiceResult<RequestUploadUrlResponse>> RequestUploadUrlAsync(Guid id, SessionUserModel caller, RequestUploadUrlRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<RequestUploadUrlResponse>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (app.ApplicantId != caller.UserId) return ServiceResult<RequestUploadUrlResponse>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         if (!await CanUploadDocumentAsync(app, req.SectionKey))
@@ -156,11 +154,11 @@ public class ApplicationService : IApplicationService
                 "Only a draft can be edited, or an appeal attachment added before the appeal is filed.");
 
         // One file per checklist key: replacing an upload reuses the same row instead of piling up duplicates.
-        var existing = await _documents.GetByDocKeyAsync(id, req.DocKey);
+        var existing = await GetDocumentByDocKeyAsync(id, req.DocKey);
         if (existing is not null)
         {
             await _storage.DeleteAsync(existing.StorageKey);
-            await _documents.DeleteAsync(existing.Id);
+            await DeleteDocumentRowAsync(existing.Id);
         }
 
         var key = _storage.BuildObjectKey(id, req.DocKey, req.FileName);
@@ -176,48 +174,48 @@ public class ApplicationService : IApplicationService
             StorageKey = key,
             UploadedAt = DateTime.UtcNow
         };
-        await _documents.InsertAsync(doc);
+        await InsertDocumentAsync(doc);
 
         var url = await _storage.GetUploadUrlAsync(key, req.ContentType, TimeSpan.FromMinutes(15));
         return ServiceResult<RequestUploadUrlResponse>.Ok(new RequestUploadUrlResponse(doc.Id, url.ToString(), key));
     }
 
-    public async Task<ServiceResult<object?>> DeleteDocumentAsync(Guid id, Guid docId, UserSessionModel caller)
+    public async Task<ServiceResult<object?>> DeleteDocumentAsync(Guid id, Guid docId, SessionUserModel caller)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (app.ApplicantId != caller.UserId) return ServiceResult<object?>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
 
-        var doc = await _documents.GetAsync(docId, id);
+        var doc = await GetDocumentAsync(docId, id);
         if (doc is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (!await CanUploadDocumentAsync(app, doc.SectionKey))
             return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest,
                 "Only a draft can be edited, or an appeal attachment removed before the appeal is filed.");
         await _storage.DeleteAsync(doc.StorageKey);
-        await _documents.DeleteAsync(docId);
+        await DeleteDocumentRowAsync(docId);
         return ServiceResult.Ok();
     }
 
-    public async Task<ServiceResult<DownloadUrlResponse>> DownloadUrlAsync(Guid id, Guid docId, UserSessionModel caller)
+    public async Task<ServiceResult<DownloadUrlResponse>> DownloadUrlAsync(Guid id, Guid docId, SessionUserModel caller)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<DownloadUrlResponse>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (!CanAccess(app, caller)) return ServiceResult<DownloadUrlResponse>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
-        var doc = await _documents.GetAsync(docId, id);
+        var doc = await GetDocumentAsync(docId, id);
         if (doc is null) return ServiceResult<DownloadUrlResponse>.Fail(ServiceErrorKind.NotFound, "Not found.");
 
         var url = await _storage.GetDownloadUrlAsync(doc.StorageKey, TimeSpan.FromMinutes(10));
         return ServiceResult<DownloadUrlResponse>.Ok(new DownloadUrlResponse(url.ToString()));
     }
 
-    public async Task<ServiceResult<object?>> ReviewDocumentAsync(Guid id, Guid docId, UserSessionModel caller, DocumentReviewRequest req)
+    public async Task<ServiceResult<object?>> ReviewDocumentAsync(Guid id, Guid docId, SessionUserModel caller, DocumentReviewRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (!CanAccess(app, caller)) return ServiceResult<object?>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         if (app.Status != ApplicationStatus.Submitted) return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "Only a submitted application can be reviewed.");
 
-        var doc = await _documents.GetAsync(docId, id);
+        var doc = await GetDocumentAsync(docId, id);
         if (doc is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
 
         doc.ReviewStatus = req.Status;
@@ -225,15 +223,15 @@ public class ApplicationService : IApplicationService
         doc.RejectRemarks = req.RejectRemarks;
         doc.ReviewedByUserId = caller.UserId;
         doc.ReviewedAt = DateTime.UtcNow;
-        await _documents.UpdateReviewAsync(doc);
+        await UpdateDocumentReviewAsync(doc);
         return ServiceResult.Ok();
     }
 
     // ---------- payment (submits the application) ----------
 
-    public async Task<ServiceResult<PaymentResultDto>> PayAsync(Guid id, UserSessionModel caller, ConfirmPaymentRequest req)
+    public async Task<ServiceResult<PaymentResultDto>> PayAsync(Guid id, SessionUserModel caller, ConfirmPaymentRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<PaymentResultDto>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (app.ApplicantId != caller.UserId) return ServiceResult<PaymentResultDto>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         if (app.Status != ApplicationStatus.Draft && app.Status != ApplicationStatus.PaymentPending)
@@ -241,7 +239,7 @@ public class ApplicationService : IApplicationService
 
         var txn = "TXN" + DateTime.UtcNow.Ticks;
         var receiptNo = "RCPT" + DateTime.UtcNow.Ticks;
-        await _payments.InsertAsync(new Payment
+        await InsertPaymentAsync(new Payment
         {
             Id = Guid.NewGuid(),
             ApplicationId = id,
@@ -258,7 +256,7 @@ public class ApplicationService : IApplicationService
         app.Status = ApplicationStatus.Submitted;
         app.SubmittedAt = DateTime.UtcNow;
         app.UpdatedAt = DateTime.UtcNow;
-        await _applications.UpdateAsync(app);
+        await UpdateApplicationAsync(app);
         await AddHistoryAsync(app.Id, "submitted", caller, $"Fee paid ({txn}); application submitted");
 
         return ServiceResult<PaymentResultDto>.Ok(new PaymentResultDto(await ToDetailAsync(app), txn, receiptNo));
@@ -266,9 +264,9 @@ public class ApplicationService : IApplicationService
 
     // ---------- officer decision / transfer ----------
 
-    public async Task<ServiceResult<object?>> DecideAsync(Guid id, UserSessionModel caller, DecisionRequest req)
+    public async Task<ServiceResult<object?>> DecideAsync(Guid id, SessionUserModel caller, DecisionRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (!CanAccess(app, caller)) return ServiceResult<object?>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
 
@@ -296,7 +294,7 @@ public class ApplicationService : IApplicationService
             DetailsJson = req.DetailsJson,
             DecidedAt = DateTime.UtcNow
         };
-        await _decisions.InsertAsync(decision);
+        await InsertDecisionAsync(decision);
 
         if (caller.Role == AppRole.Officer)
         {
@@ -304,19 +302,19 @@ public class ApplicationService : IApplicationService
         }
         else
         {
-            var appeal = await _appeals.GetByApplicationAsync(id);
-            if (appeal is not null) await _appeals.SetDecisionAsync(appeal.Id, decision.Id);
+            var appeal = await GetAppealByApplicationAsync(id);
+            if (appeal is not null) await SetAppealDecisionAsync(appeal.Id, decision.Id);
             app.Status = req.Outcome == DecisionOutcome.Approved ? ApplicationStatus.AppealApproved : ApplicationStatus.AppealRejected;
         }
         app.UpdatedAt = DateTime.UtcNow;
-        await _applications.UpdateAsync(app);
+        await UpdateApplicationAsync(app);
         await AddHistoryAsync(app.Id, app.Status.ToString(), caller, $"Order: {req.OrderNo}");
         return ServiceResult.Ok();
     }
 
-    public async Task<ServiceResult<object?>> TransferAsync(Guid id, UserSessionModel caller, TransferRequest req)
+    public async Task<ServiceResult<object?>> TransferAsync(Guid id, SessionUserModel caller, TransferRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (!CanAccess(app, caller)) return ServiceResult<object?>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         if (app.Status != ApplicationStatus.Submitted)
@@ -328,7 +326,7 @@ public class ApplicationService : IApplicationService
         var toOffice = await _options.GetActiveCodeAsync(MasterOptionType.Office, req.ToOffice);
         if (toOffice is null) return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "Unknown office.");
 
-        await _transfers.InsertAsync(new Transfer
+        await InsertTransferAsync(new Transfer
         {
             Id = Guid.NewGuid(),
             ApplicationId = id,
@@ -343,24 +341,24 @@ public class ApplicationService : IApplicationService
         app.RouteDistrictId = req.ToDistrictId;
         app.RouteOfficeCode = toOffice;
         app.UpdatedAt = DateTime.UtcNow;
-        await _applications.UpdateAsync(app);
+        await UpdateApplicationAsync(app);
         await AddHistoryAsync(app.Id, "transferred", caller, req.Reason);
         return ServiceResult.Ok();
     }
 
     // ---------- appeal ----------
 
-    public async Task<ServiceResult<object?>> FileAppealAsync(Guid id, UserSessionModel caller, AppealRequest req)
+    public async Task<ServiceResult<object?>> FileAppealAsync(Guid id, SessionUserModel caller, AppealRequest req)
     {
-        var app = await _applications.GetByIdAsync(id);
+        var app = await GetApplicationAsync(id);
         if (app is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (app.ApplicantId != caller.UserId) return ServiceResult<object?>.Fail(ServiceErrorKind.Forbidden, "Forbidden.");
         if (app.Status != ApplicationStatus.Rejected)
             return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "An appeal can only be filed after a rejection.");
-        if (await _appeals.GetByApplicationAsync(id) is not null)
+        if (await GetAppealByApplicationAsync(id) is not null)
             return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "An appeal has already been filed.");
 
-        var seq = await _appeals.CountAsync() + 1;
+        var seq = await DapperConnection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Appeals") + 1;
         var appeal = new Appeal
         {
             Id = Guid.NewGuid(),
@@ -371,13 +369,24 @@ public class ApplicationService : IApplicationService
             Grounds = req.Grounds,
             FiledAt = DateTime.UtcNow
         };
-        await _appeals.InsertAsync(appeal);
+        await InsertAppealAsync(appeal);
         app.Status = ApplicationStatus.AppealSubmitted;
         app.UpdatedAt = DateTime.UtcNow;
-        await _applications.UpdateAsync(app);
+        await UpdateApplicationAsync(app);
         await AddHistoryAsync(app.Id, "appeal_submitted", caller, appeal.No);
         return ServiceResult.Ok();
     }
+
+    // ---------- cross-feature existence checks ----------
+
+    public Task<bool> AnyByApplicantAsync(Guid applicantId)
+        => ExistsAsync("SELECT COUNT(*) FROM Applications WHERE ApplicantId = @ApplicantId", new { ApplicantId = applicantId });
+
+    public Task<bool> AnyDecidedByAsync(Guid userId)
+        => ExistsAsync("SELECT COUNT(*) FROM Decisions WHERE DecidedByUserId = @UserId", new { UserId = userId });
+
+    private static async Task<bool> ExistsAsync(string sql, object param)
+        => await DapperConnection.ExecuteScalarAsync<int>(sql, param) > 0;
 
     // ---------- helpers ----------
 
@@ -391,10 +400,10 @@ public class ApplicationService : IApplicationService
     {
         if (app.Status == ApplicationStatus.Draft) return true;
         if (app.Status != ApplicationStatus.Rejected || sectionKey != "Appeal") return false;
-        return await _appeals.GetByApplicationAsync(app.Id) is null;
+        return await GetAppealByApplicationAsync(app.Id) is null;
     }
 
-    private static bool CanAccess(SchoolApplication app, UserSessionModel caller) => caller.Role switch
+    private static bool CanAccess(SchoolApplication app, SessionUserModel caller) => caller.Role switch
     {
         AppRole.Applicant => app.ApplicantId == caller.UserId,
         AppRole.Officer => app.RouteDistrictId == caller.DistrictId && app.RouteOfficeCode == caller.OfficeCode,
@@ -403,53 +412,51 @@ public class ApplicationService : IApplicationService
         _ => false
     };
 
-    /// <summary>Which office (by Code) currently handles a given area type, per the admin-configured
-    /// OfficeRoutingRule - falls back to the original "deo"/"dpeo" codes if no rule row exists yet
-    /// (e.g. a database that predates this feature and hasn't been re-seeded).</summary>
-    private async Task<string> RouteOfficeForAsync(AreaType areaType)
-        => await _options.GetRoutingOfficeAsync(areaType) ?? (areaType == AreaType.Urban ? "deo" : "dpeo");
-
     private async Task<string> GenerateAppNoAsync(SchoolApplication app)
     {
-        var district = await _locations.GetDistrictAsync(app.DistrictId);
+        var district = await _districts.GetAsync(app.DistrictId);
         var code = new string((district?.NameEn ?? "GEN").Where(char.IsLetter).Take(3).ToArray()).ToUpperInvariant();
         var year = DateTime.UtcNow.ToString("yy");
         var typeDigit = app.Type is ApplicationType.New1To5 or ApplicationType.New6To8 ? "2" : "3";
-        var seq = await _applications.CountByDistrictAsync(app.DistrictId) + 1;
+        var seq = await DapperConnection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM Applications WHERE DistrictId = @DistrictId", new { app.DistrictId }) + 1;
         return $"{code}/{year}/{typeDigit}/{seq:D6}";
     }
 
-    private Task AddHistoryAsync(Guid applicationId, string evt, UserSessionModel caller, string? note)
-        => _history.InsertAsync(new ApplicationHistoryEntry
-        {
-            Id = Guid.NewGuid(),
-            ApplicationId = applicationId,
-            Event = evt,
-            ByUserId = caller.UserId,
-            ByName = caller.FullName,
-            Note = note,
-            At = DateTime.UtcNow
-        });
+    private Task AddHistoryAsync(Guid applicationId, string evt, SessionUserModel caller, string? note)
+        => DapperConnection.ExecuteAsync(
+            @"INSERT INTO HistoryEntries (Id, ApplicationId, Event, Note, ByUserId, ByName, At)
+              VALUES (@Id, @ApplicationId, @Event, @Note, @ByUserId, @ByName, @At)",
+            new ApplicationHistoryEntry
+            {
+                Id = Guid.NewGuid(),
+                ApplicationId = applicationId,
+                Event = evt,
+                ByUserId = caller.UserId,
+                ByName = caller.FullName,
+                Note = note,
+                At = DateTime.UtcNow
+            });
 
     /// <summary>Resolves the "transferred from" district name for a batch of summaries in one query,
     /// same batching pattern as ToDetailAsync's NameOf for decided-by/transferred-by names.</summary>
     private async Task<List<ApplicationSummaryDto>> ToSummaryListAsync(List<SchoolApplication> list)
     {
-        var transfers = await _transfers.ListLatestForApplicationsAsync(list.Select(a => a.Id));
+        var transfers = await ListLatestTransfersForApplicationsAsync(list.Select(a => a.Id));
         var latestByApp = transfers.GroupBy(t => t.ApplicationId).ToDictionary(g => g.Key, g => g.OrderBy(t => t.TransferredAt).Last());
 
         var fromDistrictIds = latestByApp.Values.Select(t => t.FromDistrictId).Distinct().ToList();
         var districtNames = new Dictionary<Guid, string>();
         foreach (var did in fromDistrictIds)
         {
-            var d = await _locations.GetDistrictAsync(did);
+            var d = await _districts.GetAsync(did);
             if (d is not null) districtNames[did] = d.NameEn;
         }
 
         var result = new List<ApplicationSummaryDto>();
         foreach (var a in list)
         {
-            var district = await _locations.GetDistrictAsync(a.DistrictId);
+            var district = await _districts.GetAsync(a.DistrictId);
             latestByApp.TryGetValue(a.Id, out var t);
             result.Add(new ApplicationSummaryDto(a.Id, a.AppNo, a.Type, a.Status, a.SchoolName, TrustNameOf(a),
                 district?.NameEn ?? "", a.FeeAmount, a.CreatedAt, a.SubmittedAt,
@@ -474,13 +481,13 @@ public class ApplicationService : IApplicationService
     // batched lookup rather than a per-row query or a schema change to denormalize a name column.
     private async Task<ApplicationDetailDto> ToDetailAsync(SchoolApplication a)
     {
-        var documents = await _documents.ListByApplicationAsync(a.Id);
-        var decisions = await _decisions.ListByApplicationAsync(a.Id);
-        var payments = await _payments.ListByApplicationAsync(a.Id);
-        var transfers = await _transfers.ListByApplicationAsync(a.Id);
-        var history = await _history.ListByApplicationAsync(a.Id);
-        var appeal = await _appeals.GetByApplicationAsync(a.Id);
-        Decision? appealDecision = appeal?.DecisionId is Guid did ? await _decisions.GetAsync(did) : null;
+        var documents = await ListDocumentsByApplicationAsync(a.Id);
+        var decisions = await ListDecisionsByApplicationAsync(a.Id);
+        var payments = await ListPaymentsByApplicationAsync(a.Id);
+        var transfers = await ListTransfersByApplicationAsync(a.Id);
+        var history = await ListHistoryByApplicationAsync(a.Id);
+        var appeal = await GetAppealByApplicationAsync(a.Id);
+        Decision? appealDecision = appeal?.DecisionId is Guid did ? await GetDecisionAsync(did) : null;
 
         var ids = new HashSet<Guid>();
         foreach (var dec in decisions) ids.Add(dec.DecidedByUserId);
@@ -489,8 +496,8 @@ public class ApplicationService : IApplicationService
         var names = new Dictionary<Guid, string>();
         foreach (var uid in ids)
         {
-            var u = await _users.GetByIdAsync(uid);
-            if (u is not null) names[uid] = u.FullName;
+            var name = await GetUserFullNameAsync(uid);
+            if (name is not null) names[uid] = name;
         }
         string NameOf(Guid id) => names.TryGetValue(id, out var n) ? n : "";
 
@@ -511,4 +518,149 @@ public class ApplicationService : IApplicationService
 
     private static ApplicationDocumentDto ToDocumentDto(ApplicationDocument d)
         => new(d.Id, d.DocKey, d.SectionKey, d.FileName, d.ContentType, d.SizeBytes, d.ReviewStatus, d.RejectReason, d.RejectRemarks, d.UploadedAt);
+
+    // ---------- Applications table ----------
+
+    private Task<SchoolApplication?> GetApplicationAsync(Guid id)
+        => DapperConnection.QuerySingleOrDefaultAsync<SchoolApplication>(
+            $"SELECT {ApplicationColumns} FROM Applications WHERE Id = @Id", new { Id = id });
+
+    private Task InsertApplicationAsync(SchoolApplication a) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO Applications
+            (Id, AppNo, Type, Status, ApplicantId, SchoolName, Medium, SchoolType, AreaType,
+             DistrictId, TalukaId, VillageId, RouteDistrictId, RouteOfficeCode, FeeAmount,
+             CurrentStep, ReachedStep, FormDataJson, CreatedAt, UpdatedAt, SubmittedAt)
+          VALUES
+            (@Id, @AppNo, @Type, @Status, @ApplicantId, @SchoolName, @Medium, @SchoolType, @AreaType,
+             @DistrictId, @TalukaId, @VillageId, @RouteDistrictId, @RouteOfficeCode, @FeeAmount,
+             @CurrentStep, @ReachedStep, @FormDataJson, @CreatedAt, @UpdatedAt, @SubmittedAt)", a);
+
+    private Task UpdateApplicationAsync(SchoolApplication a) => DapperConnection.ExecuteAsync(
+        @"UPDATE Applications SET
+            AppNo = @AppNo, Type = @Type, Status = @Status, SchoolName = @SchoolName, Medium = @Medium,
+            SchoolType = @SchoolType, AreaType = @AreaType, DistrictId = @DistrictId, TalukaId = @TalukaId,
+            VillageId = @VillageId, RouteDistrictId = @RouteDistrictId, RouteOfficeCode = @RouteOfficeCode,
+            FeeAmount = @FeeAmount, CurrentStep = @CurrentStep, ReachedStep = @ReachedStep,
+            FormDataJson = @FormDataJson, UpdatedAt = @UpdatedAt, SubmittedAt = @SubmittedAt
+          WHERE Id = @Id", a);
+
+    // ---------- Documents table ----------
+
+    private const string DocumentColumns = @"Id, ApplicationId, DocKey, SectionKey, FileName, ContentType, SizeBytes,
+        StorageKey, ReviewStatus, RejectReason, RejectRemarks, ReviewedByUserId, ReviewedAt, UploadedAt";
+
+    private async Task<List<ApplicationDocument>> ListDocumentsByApplicationAsync(Guid applicationId)
+        => (await DapperConnection.QueryAsync<ApplicationDocument>(
+            $"SELECT {DocumentColumns} FROM Documents WHERE ApplicationId = @ApplicationId ORDER BY UploadedAt",
+            new { ApplicationId = applicationId })).ToList();
+
+    private Task<ApplicationDocument?> GetDocumentAsync(Guid id, Guid applicationId)
+        => DapperConnection.QuerySingleOrDefaultAsync<ApplicationDocument>(
+            $"SELECT {DocumentColumns} FROM Documents WHERE Id = @Id AND ApplicationId = @ApplicationId",
+            new { Id = id, ApplicationId = applicationId });
+
+    private Task<ApplicationDocument?> GetDocumentByDocKeyAsync(Guid applicationId, string docKey)
+        => DapperConnection.QuerySingleOrDefaultAsync<ApplicationDocument>(
+            $"SELECT {DocumentColumns} FROM Documents WHERE ApplicationId = @ApplicationId AND DocKey = @DocKey",
+            new { ApplicationId = applicationId, DocKey = docKey });
+
+    private Task InsertDocumentAsync(ApplicationDocument d) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO Documents
+            (Id, ApplicationId, DocKey, SectionKey, FileName, ContentType, SizeBytes, StorageKey,
+             ReviewStatus, RejectReason, RejectRemarks, ReviewedByUserId, ReviewedAt, UploadedAt)
+          VALUES
+            (@Id, @ApplicationId, @DocKey, @SectionKey, @FileName, @ContentType, @SizeBytes, @StorageKey,
+             @ReviewStatus, @RejectReason, @RejectRemarks, @ReviewedByUserId, @ReviewedAt, @UploadedAt)", d);
+
+    private Task UpdateDocumentReviewAsync(ApplicationDocument d) => DapperConnection.ExecuteAsync(
+        @"UPDATE Documents SET ReviewStatus = @ReviewStatus, RejectReason = @RejectReason,
+            RejectRemarks = @RejectRemarks, ReviewedByUserId = @ReviewedByUserId, ReviewedAt = @ReviewedAt
+          WHERE Id = @Id", d);
+
+    private Task DeleteDocumentRowAsync(Guid id) => DapperConnection.ExecuteAsync(
+        "DELETE FROM Documents WHERE Id = @Id", new { Id = id });
+
+    // ---------- Payments table ----------
+
+    private async Task<List<Payment>> ListPaymentsByApplicationAsync(Guid applicationId)
+        => (await DapperConnection.QueryAsync<Payment>(
+            @"SELECT Id, ApplicationId, Amount, Method, Status, TransactionNo, ReceiptNo, BankRefNo, CinNo, CreatedAt, PaidAt
+              FROM Payments WHERE ApplicationId = @ApplicationId ORDER BY CreatedAt",
+            new { ApplicationId = applicationId })).ToList();
+
+    private Task InsertPaymentAsync(Payment p) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO Payments
+            (Id, ApplicationId, Amount, Method, Status, TransactionNo, ReceiptNo, BankRefNo, CinNo, CreatedAt, PaidAt)
+          VALUES
+            (@Id, @ApplicationId, @Amount, @Method, @Status, @TransactionNo, @ReceiptNo, @BankRefNo, @CinNo, @CreatedAt, @PaidAt)", p);
+
+    // ---------- Decisions table ----------
+
+    private const string DecisionColumns = @"Id, ApplicationId, Kind, Outcome, DecidedByUserId, OfficeCode,
+        OrderNo, OutwardDate, DetailsJson, DecidedAt";
+
+    private async Task<List<Decision>> ListDecisionsByApplicationAsync(Guid applicationId)
+        => (await DapperConnection.QueryAsync<Decision>(
+            $"SELECT {DecisionColumns} FROM Decisions WHERE ApplicationId = @ApplicationId ORDER BY DecidedAt",
+            new { ApplicationId = applicationId })).ToList();
+
+    private Task<Decision?> GetDecisionAsync(Guid id)
+        => DapperConnection.QuerySingleOrDefaultAsync<Decision>(
+            $"SELECT {DecisionColumns} FROM Decisions WHERE Id = @Id", new { Id = id });
+
+    private Task InsertDecisionAsync(Decision d) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO Decisions
+            (Id, ApplicationId, Kind, Outcome, DecidedByUserId, OfficeCode, OrderNo, OutwardDate, DetailsJson, DecidedAt)
+          VALUES
+            (@Id, @ApplicationId, @Kind, @Outcome, @DecidedByUserId, @OfficeCode, @OrderNo, @OutwardDate, @DetailsJson, @DecidedAt)", d);
+
+    // ---------- Appeals table ----------
+
+    private Task<Appeal?> GetAppealByApplicationAsync(Guid applicationId)
+        => DapperConnection.QuerySingleOrDefaultAsync<Appeal>(
+            "SELECT Id, ApplicationId, No, Seq, Representative, Grounds, FiledAt, DecisionId, HearingJson FROM Appeals WHERE ApplicationId = @ApplicationId",
+            new { ApplicationId = applicationId });
+
+    private Task InsertAppealAsync(Appeal a) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO Appeals (Id, ApplicationId, No, Seq, Representative, Grounds, FiledAt, DecisionId, HearingJson)
+          VALUES (@Id, @ApplicationId, @No, @Seq, @Representative, @Grounds, @FiledAt, @DecisionId, @HearingJson)", a);
+
+    private Task SetAppealDecisionAsync(Guid appealId, Guid decisionId) => DapperConnection.ExecuteAsync(
+        "UPDATE Appeals SET DecisionId = @DecisionId WHERE Id = @AppealId", new { AppealId = appealId, DecisionId = decisionId });
+
+    // ---------- Transfers table ----------
+
+    private async Task<List<Transfer>> ListTransfersByApplicationAsync(Guid applicationId)
+        => (await DapperConnection.QueryAsync<Transfer>(
+            @"SELECT Id, ApplicationId, FromDistrictId, FromOfficeCode, ToDistrictId, ToOfficeCode, Reason, TransferredByUserId, TransferredAt
+              FROM Transfers WHERE ApplicationId = @ApplicationId ORDER BY TransferredAt",
+            new { ApplicationId = applicationId })).ToList();
+
+    /// <summary>Latest transfer per application, for a batch of applications (one query instead of
+    /// N+1) - used to build the "transferred from" badge on a list of summaries.</summary>
+    private async Task<List<Transfer>> ListLatestTransfersForApplicationsAsync(IEnumerable<Guid> applicationIds)
+    {
+        var ids = applicationIds.ToList();
+        if (ids.Count == 0) return [];
+        return (await DapperConnection.QueryAsync<Transfer>(
+            @"SELECT Id, ApplicationId, FromDistrictId, FromOfficeCode, ToDistrictId, ToOfficeCode, Reason, TransferredByUserId, TransferredAt
+              FROM Transfers WHERE ApplicationId IN @Ids ORDER BY TransferredAt",
+            new { Ids = ids })).ToList();
+    }
+
+    private Task InsertTransferAsync(Transfer t) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO Transfers (Id, ApplicationId, FromDistrictId, FromOfficeCode, ToDistrictId, ToOfficeCode, Reason, TransferredByUserId, TransferredAt)
+          VALUES (@Id, @ApplicationId, @FromDistrictId, @FromOfficeCode, @ToDistrictId, @ToOfficeCode, @Reason, @TransferredByUserId, @TransferredAt)", t);
+
+    // ---------- HistoryEntries table ----------
+
+    private async Task<List<ApplicationHistoryEntry>> ListHistoryByApplicationAsync(Guid applicationId)
+        => (await DapperConnection.QueryAsync<ApplicationHistoryEntry>(
+            "SELECT Id, ApplicationId, Event, Note, ByUserId, ByName, At FROM HistoryEntries WHERE ApplicationId = @ApplicationId ORDER BY At",
+            new { ApplicationId = applicationId })).ToList();
+
+    // ---------- AspNetUsers (name resolution only - user CRUD itself lives in AccountService/UserService) ----------
+
+    private Task<string?> GetUserFullNameAsync(Guid id)
+        => DapperConnection.QuerySingleOrDefaultAsync<string>("SELECT FullName FROM AspNetUsers WHERE Id = @Id", new { Id = id });
 }

@@ -25,7 +25,7 @@ public class SessionAuthenticationHandler : AuthenticationHandler<Authentication
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var session = Context.Session.GetObject<UserSessionModel>(SessionKeys.CurrentUser);
+        var session = Context.Session.GetObject<SessionUserModel>(SessionKeys.CurrentUser);
         if (session is null) return Task.FromResult(AuthenticateResult.NoResult());
 
         var claims = new List<Claim>

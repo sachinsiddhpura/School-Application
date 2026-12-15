@@ -51,7 +51,7 @@ public class AuthController : ControllerBase
     }
 
     private void SignIn(AuthResponse auth)
-        => HttpContext.Session.Set(SessionKeys.CurrentUser, new UserSessionModel
+        => HttpContext.Session.Set(SessionKeys.CurrentUser, new SessionUserModel
         {
             UserId = auth.UserId,
             FullName = auth.FullName,

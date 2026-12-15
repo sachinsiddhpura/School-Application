@@ -8,7 +8,7 @@ public static class CurrentUserExtensions
 {
     /// <summary>Bundles the claims below into the context object every IApplicationService /
     /// IUserService method takes, since the Service layer has no ClaimsPrincipal of its own.</summary>
-    public static UserSessionModel Caller(this ClaimsPrincipal user) => new()
+    public static SessionUserModel Caller(this ClaimsPrincipal user) => new()
     {
         UserId = user.UserId(),
         FullName = user.Name(),

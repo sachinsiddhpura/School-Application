@@ -3,7 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="..\SchoolApp.Common\SchoolApp.Common.csproj" />
     <ProjectReference Include="..\SchoolApp.IService\SchoolApp.IService.csproj" />
-    <ProjectReference Include="..\SchoolApp.MYSQL\SchoolApp.MYSQL.csproj" />
     <ProjectReference Include="..\SchoolApp.Model\SchoolApp.Model.csproj" />
     <ProjectReference Include="..\SchoolApp.Service\SchoolApp.Service.csproj" />
   </ItemGroup>

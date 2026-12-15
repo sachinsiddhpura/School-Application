@@ -3,26 +3,24 @@ using SchoolApp.Common;
 using SchoolApp.IService;
 using SchoolApp.Model.Dtos;
 using SchoolApp.Model.Service;
-using SchoolApp.MYSQL;
 
 namespace SchoolApp.Service;
 
 public class AccountService : IAccountService
 {
-    private readonly UserRepository _users;
     private readonly PasswordHasher<UserModel> _hasher = new();
 
     private const int MaxFailedAccessAttempts = 5;
     private static readonly TimeSpan LockoutWindow = TimeSpan.FromMinutes(15);
 
-    public AccountService(UserRepository users)
-    {
-        _users = users;
-    }
+    private const string Columns = @"Id, FullName, Email, NormalizedEmail, UserName, NormalizedUserName,
+        PasswordHash, PhoneNumber, PhoneNumberConfirmed, EmailConfirmed, TwoFactorEnabled,
+        LockoutEnabled, LockoutEnd, AccessFailedCount, ConcurrencyStamp, SecurityStamp,
+        Role, DistrictId, OfficeCode, CreatedAt";
 
     public async Task<ServiceResult<AuthResponse>> RegisterAsync(RegisterRequest req)
     {
-        if (await _users.GetByEmailAsync(req.Email) is not null)
+        if (await GetByEmailAsync(req.Email) is not null)
             return ServiceResult<AuthResponse>.Fail(ServiceErrorKind.Conflict, "An account with this email already exists.");
 
         var errors = ValidatePassword(req.Password);
@@ -43,13 +41,19 @@ public class AccountService : IAccountService
         };
         user.PasswordHash = _hasher.HashPassword(user, req.Password);
 
-        await _users.InsertAsync(user);
+        await DapperConnection.ExecuteAsync(
+            @"INSERT INTO AspNetUsers
+                (Id, FullName, Email, NormalizedEmail, UserName, NormalizedUserName, PasswordHash,
+                 PhoneNumber, Role, CreatedAt)
+              VALUES
+                (@Id, @FullName, @Email, @NormalizedEmail, @UserName, @NormalizedUserName, @PasswordHash,
+                 @PhoneNumber, @Role, @CreatedAt)", user);
         return ServiceResult<AuthResponse>.Ok(ToAuthResponse(user));
     }
 
     public async Task<ServiceResult<AuthResponse>> LoginAsync(LoginRequest req)
     {
-        var user = await _users.GetByEmailAsync(req.Email);
+        var user = await GetByEmailAsync(req.Email);
         if (user is null)
             return ServiceResult<AuthResponse>.Fail(ServiceErrorKind.Unauthorized, "Invalid email or password.");
 
@@ -71,12 +75,12 @@ public class AccountService : IAccountService
         {
             var failedCount = user.AccessFailedCount + 1;
             var lockoutEnd = failedCount >= MaxFailedAccessAttempts ? DateTime.UtcNow.Add(LockoutWindow) : (DateTime?)null;
-            await _users.UpdateLockoutAsync(user.Id, lockoutEnd, failedCount);
+            await UpdateLockoutAsync(user.Id, lockoutEnd, failedCount);
             return ServiceResult<AuthResponse>.Fail(ServiceErrorKind.Unauthorized, "Invalid email or password.");
         }
 
         if (user.AccessFailedCount != 0 || user.LockoutEnd != null)
-            await _users.UpdateLockoutAsync(user.Id, null, 0);
+            await UpdateLockoutAsync(user.Id, null, 0);
 
         return ServiceResult<AuthResponse>.Ok(ToAuthResponse(user));
     }
@@ -99,4 +103,13 @@ public class AccountService : IAccountService
 
     private static AuthResponse ToAuthResponse(UserModel u)
         => new(u.Id, u.FullName, u.Email ?? "", u.Role, u.DistrictId, u.OfficeCode);
+
+    private Task<UserModel?> GetByEmailAsync(string email)
+        => DapperConnection.QuerySingleOrDefaultAsync<UserModel>(
+            $"SELECT {Columns} FROM AspNetUsers WHERE NormalizedEmail = @Email",
+            new { Email = email.ToUpperInvariant() });
+
+    private static Task UpdateLockoutAsync(Guid id, DateTime? lockoutEnd, int accessFailedCount) => DapperConnection.ExecuteAsync(
+        "UPDATE AspNetUsers SET LockoutEnd = @LockoutEnd, AccessFailedCount = @AccessFailedCount WHERE Id = @Id",
+        new { Id = id, LockoutEnd = lockoutEnd, AccessFailedCount = accessFailedCount });
 }

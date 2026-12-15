@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 using SchoolApp.Common;
 using SchoolApp.Common.Storage;
 using SchoolApp.IService;
-using SchoolApp.MYSQL;
+using SchoolApp.Model.Service;
 
 namespace SchoolApp.Service;
 
@@ -16,13 +16,11 @@ public class FileService : IFileService
 {
     private readonly LocalFileStorageOptions _options;
     private readonly LocalFileDocumentStorageService _storage;
-    private readonly DocumentRepository _documents;
 
-    public FileService(IOptions<LocalFileStorageOptions> options, LocalFileDocumentStorageService storage, DocumentRepository documents)
+    public FileService(IOptions<LocalFileStorageOptions> options, LocalFileDocumentStorageService storage)
     {
         _options = options.Value;
         _storage = storage;
-        _documents = documents;
     }
 
     public ServiceResult<string> VerifyUpload(string key, long exp, string sig)
@@ -42,9 +40,12 @@ public class FileService : IFileService
         var path = _storage.ResolvePath(key);
         if (!File.Exists(path)) return ServiceResult<FileDownloadInfo>.Fail(ServiceErrorKind.NotFound, "Not found.");
 
-        var doc = await _documents.GetByStorageKeyAsync(key);
+        var doc = await DapperConnection.QuerySingleOrDefaultAsync<DocumentContentInfo>(
+            "SELECT ContentType, FileName FROM Documents WHERE StorageKey = @StorageKey", new { StorageKey = key });
         var contentType = doc?.ContentType ?? "application/octet-stream";
         var fileName = doc?.FileName ?? Path.GetFileName(path);
         return ServiceResult<FileDownloadInfo>.Ok(new FileDownloadInfo(path, contentType, fileName));
     }
+
+    private record DocumentContentInfo(string ContentType, string FileName);
 }

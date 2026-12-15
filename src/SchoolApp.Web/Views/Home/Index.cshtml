@@ -12,23 +12,42 @@
   <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/poc-css/style.css" asp-append-version="true">
 </head>
-<body class="d-flex flex-column min-vh-100 home-onepage" data-title="nav.home">
+<body class="d-flex flex-column min-vh-100 home-onepage" data-title="nav.home" id="top">
   <div id="dpePageLoader" class="dpe-page-loader"><div class="spinner-border" role="status"></div></div>
   <div id="siteNav"></div>
 
+  <!-- notices ticker -->
+  <div class="hp-ticker" role="region" aria-label="Notices">
+    <div class="container d-flex align-items-center gap-3">
+      <span class="hp-ticker-label"><i class="bi bi-bell-fill me-1"></i><span data-i18n="banner.notices"></span></span>
+      <div class="hp-ticker-view">
+        <div class="hp-ticker-track">
+          <span data-i18n="notice1"></span><span data-i18n="notice2"></span><span data-i18n="notice3"></span>
+          <span data-i18n="notice1" aria-hidden="true"></span><span data-i18n="notice2" aria-hidden="true"></span><span data-i18n="notice3" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- banner on the left, login and registration on the right -->
   <main class="home-main flex-grow-1 d-flex align-items-center">
     <div class="container">
       <div class="row g-4 align-items-center">
         <div class="col-lg-6 d-none d-lg-block">
-          <div class="home-art">
-            <span class="badge rounded-pill bg-white text-primary border mb-2 px-3 py-2" data-i18n="home.badge"></span>
-            <h1 class="home-title" data-i18n="home.title"></h1>
-            <p class="home-lead" data-i18n="home.lead"></p>
-            <img src="/img/school-illustration.svg" alt="" class="home-illustration">
-            <div class="home-types">
-              <span><i class="bi bi-building-add"></i><span data-i18n="type.new_1_5"></span></span>
-              <span><i class="bi bi-buildings"></i><span data-i18n="type.new_6_8"></span></span>
-              <span><i class="bi bi-plus-square"></i><span data-i18n="dash.addStd"></span></span>
+          <span class="hp-banner-badge"><i class="bi bi-bank2"></i><span data-i18n="banner.badge"></span></span>
+          <h2 id="bannerTitle" class="hp-banner-title" data-i18n="banner.title"></h2>
+          <p class="hp-banner-sub text-black" data-i18n="banner.sub"></p>
+          <div class="row gy-3">
+            <div class="col-6">
+              <div class="hp-fact hp-fact-secondary"><i class="bi bi-building-add"></i><strong data-i18n="banner.f1v"></strong><span data-i18n="banner.f1"></span></div>
+            </div>
+            <div class="col-6">
+              <div class="hp-fact hp-fact-secondary"><i class="bi bi-plus-square"></i><strong data-i18n="banner.f2v"></strong><span data-i18n="banner.f2"></span></div>
+            </div>
+            <div class="col-12">
+              <div class="hp-fact hp-fact-wide hp-fact-secondary"><i class="bi bi-laptop"></i>
+                <div><strong data-i18n="banner.f3v"></strong><span data-i18n="banner.f3"></span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -134,7 +153,245 @@
     </div>
   </main>
 
-  <div id="siteFooter"></div>
+  <!-- dignitaries -->
+  <section class="hp-section" id="dignitaries">
+    <div class="container">
+      <div class="hp-head">
+        <h2 data-i18n="dig.title"></h2>
+        <p data-i18n="dig.sub"></p>
+      </div>
+      <div class="row g-4 justify-content-center">
+        <div class="col-sm-6 col-lg-3">
+          <div class="hp-dig">
+            <div class="hp-dig-photo"><img src="https://dpe-preprimaryreg.gujarat.gov.in/user/assets/images/Shri-Bhupendrabhai-Patel.png" alt="CM"></div>
+            <div class="hp-dig-name">Shri Bhupendrabhai Patel</div>
+            <div class="hp-dig-role">Hon'ble Chief Minister <br>Government of Gujarat</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="hp-dig">
+            <div class="hp-dig-photo"><img src="https://dpe-preprimaryreg.gujarat.gov.in/user/assets/images/CabinetMinisterEducationVajasir.jpg" alt="Minister"></div>
+            <div class="hp-dig-name">Dr Pradyuman Gunabhai Vaaja</div>
+            <div class="hp-dig-role">Social Justice and Empowerment, Primary, Secondary and Adult Education, Higher and Technical Education</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="hp-dig">
+            <div class="hp-dig-photo"><img src="https://dpe-preprimaryreg.gujarat.gov.in/user/assets/images/RivabaaJadeja.jpg" alt="Minister"></div>
+            <div class="hp-dig-name">Smt Rivaba Ravindrasinh Jadeja</div>
+            <div class="hp-dig-role">Primary, Secondary and Adult Education</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="hp-dig">
+            <div class="hp-dig-photo"><img src="/img/ias.png" alt="IAS"></div>
+            <div class="hp-dig-name">Shri Mukesh Kumar (IAS)</div>
+            <div class="hp-dig-role">Additional Chief Secretary, Higher &amp; Technical Education, Government of Gujarat.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- workflow -->
+  <section class="hp-section hp-section-tint" id="workflow">
+    <div class="container">
+      <div class="hp-head">
+        <h2 data-i18n="wf.title"></h2>
+        <p data-i18n="wf.sub"></p>
+      </div>
+      <div class="tl in" id="tl">
+        <div class="fillbar"></div>
+
+        <div class="st color-1">
+          <span class="no">01</span>
+          <div class="dot"><i class="bi bi-pc-display-horizontal"></i></div>
+          <h6>Register</h6>
+        </div>
+
+        <div class="st color-2">
+          <span class="no">02</span>
+          <div class="dot"><i class="bi bi-pen"></i></div>
+          <h6>Choose Your Application</h6>
+        </div>
+
+        <div class="st color-3">
+          <span class="no">03</span>
+          <div class="dot"><i class="bi bi-file-earmark-check"></i></div>
+          <h6>Fill the form &amp; upload the documents</h6>
+        </div>
+
+        <div class="st color-4">
+          <span class="no">04</span>
+          <div class="dot"><i class="bi bi-cash"></i></div>
+          <h6>Preview &amp; pay the fee</h6>
+        </div>
+
+        <div class="st color-5">
+          <span class="no">05</span>
+          <div class="dot"><i class="bi bi-map"></i></div>
+          <h6>District Scrutiny</h6>
+        </div>
+
+        <div class="st color-6">
+          <span class="no">06</span>
+          <div class="dot"><i class="bi bi-stickies"></i></div>
+          <h6>Decision &amp; order</h6>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="hp-section" id="faq">
+    <div class="container">
+      <div class="hp-head">
+        <h2 data-i18n="faq.title"></h2>
+        <p data-i18n="faq.sub"></p>
+      </div>
+      <div class="row gy-lg-0 gy-3">
+        <div class="col-lg-8 col-12">
+          <div class="accordion hp-faq mx-auto" id="faqList1">
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="false" aria-controls="faq1">Who can apply on this portal?</button></h3>
+              <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">A trust or society that wants to start a new non-grant private primary school (Std 1 to 5 or Std 6 to 8), or add classes to a school that is already approved. Register once with your trust details, then log in to apply.</div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">What is the application fee?</button></h3>
+              <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">₹25,000 for a new school and ₹5,000 for each additional class. The exact amount is shown in the fee section of the form, and you pay it online after previewing your application.</div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">When is my application submitted?</button></h3>
+              <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">Your application is submitted as soon as the fee is paid. Until then you can save a draft at any step, come back later and edit it. A fee receipt is generated and attached automatically.</div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">Which documents should I keep ready?</button></h3>
+              <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">
+                  <ol>
+                    <li>Signed printout of the online application</li>
+                    <li>Challan of fee paid to the government head</li>
+                    <li>Trust registration certificate (certified copy)</li>
+                    <li>Trust resolution to start the school, with other details</li>
+                    <li>Trust deed or PTR naming the managing trustee, president or secretary</li>
+                    <li>Latest bank balance statement or certificate</li>
+                    <li>Audit reports of the last three years</li>
+                    <li>NA order of the school land (certified copy)</li>
+                    <li>Purchase document of the school land, where the owner differs from the NA order</li>
+                    <li>Registered lease of the school building (certified copy)</li>
+                    <li>Land record showing the school building lease: Village Form 6 / City Survey, 7/12, 8-A</li>
+                    <li>Approved building plan with classroom areas</li>
+                    <li>Construction permission (certified copy)</li>
+                    <li>Building Use (BU) certificate (certified copy)</li>
+                    <li>Structural stability certificate (certified copy)</li>
+                    <li>NA basis of the playground (certified copy)</li>
+                    <li>Ownership or registered lease documents of the playground</li>
+                    <li>Land record showing the playground lease: Village Form 6 / City Survey, 7/12, 8-A</li>
+                    <li>Recent colour photographs of the school building and playground</li>
+                    <li>Trust certificate and proof of separate toilets for staff, boys and girls</li>
+                    <li>Fire safety certificate from the competent authority</li>
+                    <li>NOCs of surrounding schools</li>
+                    <li>Affidavit of the school trust</li>
+                    <li>Undertaking under the Fee Regulation Act 2017</li>
+                    <li>Undertaking under the School Safety Policy 2016</li>
+                    <li>Undertaking under the RTE Act 2009</li>
+                    <li>Undertaking to pay staff salaries through the bank</li>
+                    <li>All other supporting documents asked for in the application</li>
+                    <li>Any other details submitted by the trust</li>
+                    <li>Signatures of the trustee, secretary and other member, with trust seal</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">Who decides my application?</button></h3>
+              <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">It goes to the education officer of the school's district: the District Education Officer for corporation areas and the District Primary Education Officer for rural areas. The officer reviews each document and then approves or rejects the application.</div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6" aria-expanded="false" aria-controls="faq6">How do I track the status?</button></h3>
+              <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">Log in to your dashboard. A status bar shows where the application is: filled, fee paid, under process, and approved or rejected. Orders and certificates open from the same page and can be printed or saved as PDF.</div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq7" aria-expanded="false" aria-controls="faq7">What happens if my application is rejected?</button></h3>
+              <div id="faq7" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">If your application is rejected, you can log in to the portal to view and download the rejection order, which includes the reasons for rejection. Please note that the application fee paid is non-refundable, even if the application is rejected.</div>
+              </div>
+            </div>
+            <div class="accordion-item">
+              <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq8" aria-expanded="false" aria-controls="faq8">Can I use the portal in Gujarati?</button></h3>
+              <div id="faq8" class="accordion-collapse collapse" data-bs-parent="#faqList">
+                <div class="accordion-body">Yes. Use the language button at the top right to switch between English and Gujarati at any time. Orders and certificates are always issued in Gujarati.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4 col-12">
+          <div class="helpcard">
+            <h4>Contact Us</h4><small>Policy Support</small>
+            <div class="row-i"><i class="bi bi-envelope-fill"></i>
+              <div><small>Email</small><a href="mailto:greenh2gpcl@gmail.com">greenh2gpcl@gmail.com</a></div>
+            </div>
+            <div class="row-i"><i class="bi bi-telephone-fill"></i>
+              <div><small>Phone</small>079-23251255-60</div>
+            </div>
+            <div class="row-i"><i class="bi bi-geo-alt-fill"></i>
+              <div><small>Regd. Office</small>Block No. 8, Sixth Floor, Udhyog Bhavan, Sector 11, Gandhinagar - 382011</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- footer -->
+  <footer class="site-footer hp-footer mt-auto" id="contact">
+    <div class="container">
+      <div class="row g-4 py-4">
+        <div class="col-lg-5">
+          <div class="d-flex align-items-center flex-column mb-2">
+            <img src="/img/emblem-white.png" alt="State emblem" class="hp-foot-emblem mb-2">
+            <div class="lh-sm text-center">
+              <div class="fw-semibold text-white" data-i18n="brand.title"></div><small class="opacity-75" data-i18n="brand.sub"></small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <h3 class="hp-foot-h" data-i18n="foot.links"></h3>
+          <ul class="list-unstyled small mb-0 hp-foot-list">
+            <li><a href="#login" class="hp-scroll-form"><i class="bi bi-box-arrow-in-right"></i><span data-i18n="nav.login"></span></a></li>
+            <li><a href="#register" class="hp-scroll-form"><i class="bi bi-person-plus"></i><span data-i18n="nav.register"></span></a></li>
+            <li><a href="#workflow"><i class="bi bi-diagram-3"></i><span data-i18n="nav.process"></span></a></li>
+            <li><a href="#faq"><i class="bi bi-question-circle"></i><span data-i18n="nav.faq"></span></a></li>
+            <li><a href="/docs/sample-undertaking-affidavit.pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i><span data-i18n="foot.affidavit"></span></a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-lg-4">
+          <h3 class="hp-foot-h" data-i18n="foot.contact"></h3>
+          <ul class="list-unstyled small mb-0 hp-foot-list">
+            <li><i class="bi bi-geo-alt"></i><span data-i18n="contact.address"></span></li>
+            <li><i class="bi bi-telephone"></i><span data-i18n="contact.phone"></span></li>
+            <li><i class="bi bi-envelope"></i><span data-i18n="contact.email"></span></li>
+            <li><i class="bi bi-clock"></i><span data-i18n="contact.hours"></span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="hp-foot-bottom d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small py-3">
+        <span>&copy; <span id="footYear"></span> <span data-i18n="footer.copy"></span></span>
+        <span class="d-flex align-items-center gap-3"><span class="opacity-75" data-i18n="footer.demo"></span><a href="#top" class="hp-top"><i class="bi bi-arrow-up-circle me-1"></i><span data-i18n="foot.top"></span></a></span>
+      </div>
+    </div>
+  </footer>
+
   <script src="~/vendor/jquery.min.js" asp-append-version="true"></script>
   <script src="~/vendor/bootstrap.bundle.min.js" asp-append-version="true"></script>
   <script src="~/js/i18n.js" asp-append-version="true"></script>
@@ -152,6 +409,16 @@
       $(document).on("click", ".demo-fill", function () { $("#loginEmail").val($(this).data("email")).trigger("change"); $("#loginPassword").val($(this).data("pw")); $(".demo-box").prop("open", false); $("#loginForm button[type=submit]").trigger("focus"); });
       $(window).on("hashchange", function () { show(location.hash.slice(1)); });
       $(function () { show(DPE.qs("tab") || location.hash.slice(1)); });
+    })(jQuery);
+  </script>
+  <script>
+    /* footer year and the banner/footer buttons that open the login / register tab and bring the
+       form into view - matches the user's own POC (Downloads/schoolapp/index.html) */
+    (function ($) {
+      DPE.ready({}, function () { $("#footYear").text(new Date().getFullYear()); });
+      $(document).on("click", ".hp-scroll-form", function () {
+        setTimeout(function () { var el = document.querySelector(".home-auth"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 0);
+      });
     })(jQuery);
   </script>
 </body>

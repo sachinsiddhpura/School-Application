@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Identity;
 using SchoolApp.Common;
 using SchoolApp.Model.Master;
 using SchoolApp.Model.Service;
-using SchoolApp.MYSQL;
 
 namespace SchoolApp.Web.Seed;
 
@@ -12,6 +11,11 @@ namespace SchoolApp.Web.Seed;
 /// the POC shipped with (its LOC_SEED, carried over verbatim as locations-seed.json), so the
 /// existing README's login list keeps working against the real database. Extend the location
 /// master later from the admin Masters screen.
+///
+/// Talks to DapperConnection directly rather than through the Service layer: the admin-facing
+/// write APIs (e.g. MasterOptionService.CreateAsync) derive option Codes from NameEn, which would
+/// not reproduce the fixed codes ("mixed", "bpt1950", "0".."6", ...) application data and the
+/// frontend already depend on.
 /// </summary>
 public static class DevSeeder
 {
@@ -21,15 +25,12 @@ public static class DevSeeder
 
     public static async Task SeedAsync(IServiceProvider sp)
     {
-        var locations = sp.GetRequiredService<LocationRepository>();
-        var options = sp.GetRequiredService<MasterOptionRepository>();
-        var users = sp.GetRequiredService<UserRepository>();
         var env = sp.GetRequiredService<IHostEnvironment>();
         var hasher = new PasswordHasher<UserModel>();
 
         var districtsByName = new Dictionary<string, District>();
 
-        if ((await locations.ListDistrictsAsync()).Count == 0)
+        if (await DapperConnection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Districts") == 0)
         {
             var path = Path.Combine(env.ContentRootPath, "Seed", "locations-seed.json");
             var json = await File.ReadAllTextAsync(path);
@@ -47,15 +48,19 @@ public static class DevSeeder
                     NameGu = sd.Gu,
                     IsCorporation = sd.Corp ?? false
                 };
-                await locations.InsertDistrictAsync(district);
+                await DapperConnection.ExecuteAsync(
+                    "INSERT INTO Districts (Id, NameEn, NameGu, IsCorporation) VALUES (@Id, @NameEn, @NameGu, @IsCorporation)", district);
                 districtsByName[sd.En] = district;
 
                 foreach (var st in sd.Talukas)
                 {
                     var taluka = new Taluka { Id = Guid.NewGuid(), DistrictId = district.Id, NameEn = st.En, NameGu = st.Gu };
-                    await locations.InsertTalukaAsync(taluka);
+                    await DapperConnection.ExecuteAsync(
+                        "INSERT INTO Talukas (Id, DistrictId, NameEn, NameGu) VALUES (@Id, @DistrictId, @NameEn, @NameGu)", taluka);
                     foreach (var sv in st.Villages)
-                        await locations.InsertVillageAsync(new Village { Id = Guid.NewGuid(), TalukaId = taluka.Id, NameEn = sv.En, NameGu = sv.Gu });
+                        await DapperConnection.ExecuteAsync(
+                            "INSERT INTO Villages (Id, TalukaId, NameEn, NameGu) VALUES (@Id, @TalukaId, @NameEn, @NameGu)",
+                            new Village { Id = Guid.NewGuid(), TalukaId = taluka.Id, NameEn = sv.En, NameGu = sv.Gu });
                 }
             }
 
@@ -66,18 +71,22 @@ public static class DevSeeder
             foreach (var d in districtsByName.Values)
             {
                 var slug = new string(d.NameEn.Where(char.IsLetter).ToArray()).ToLowerInvariant();
-                await EnsureUserAsync(users, hasher, $"deo.{slug}@demo.in", "Officer@123", $"DEO {d.NameEn} (Demo)", AppRole.Officer, d.Id, "deo");
+                await EnsureUserAsync(hasher, $"deo.{slug}@demo.in", "Officer@123", $"DEO {d.NameEn} (Demo)", AppRole.Officer, d.Id, "deo");
                 if (!d.IsCorporation)
-                    await EnsureUserAsync(users, hasher, $"dpeo.{slug}@demo.in", "Officer@123", $"DPEO {d.NameEn} (Demo)", AppRole.Officer, d.Id, "dpeo");
+                    await EnsureUserAsync(hasher, $"dpeo.{slug}@demo.in", "Officer@123", $"DPEO {d.NameEn} (Demo)", AppRole.Officer, d.Id, "dpeo");
             }
         }
 
         async Task SeedOptionsIfMissing(MasterOptionType type, params (string Code, string En, string Gu)[] items)
         {
-            if ((await options.ListAllAsync()).Any(o => o.Type == type)) return;
+            if (await DapperConnection.ExecuteScalarAsync<int>(
+                    "SELECT COUNT(*) FROM MasterOptions WHERE Type = @Type", new { Type = type }) > 0) return;
             var i = 0;
             foreach (var (code, en, gu) in items)
-                await options.InsertAsync(new MasterOption { Id = Guid.NewGuid(), Type = type, Code = code, NameEn = en, NameGu = gu, SortOrder = i++ });
+                await DapperConnection.ExecuteAsync(
+                    @"INSERT INTO MasterOptions (Id, Type, Code, NameEn, NameGu, SortOrder, IsActive)
+                      VALUES (@Id, @Type, @Code, @NameEn, @NameGu, @SortOrder, @IsActive)",
+                    new { Id = Guid.NewGuid(), Type = type, Code = code, NameEn = en, NameGu = gu, SortOrder = i++, IsActive = true });
         }
         // These codes match the values the POC's forms already used, so existing/demo
         // application data keeps resolving to a label after the move to admin-managed masters.
@@ -102,21 +111,30 @@ public static class DevSeeder
         // more, or repoint Urban/Rural to different offices entirely from the admin console.
         await SeedOptionsIfMissing(MasterOptionType.Office, ("deo", "DEO", "ડીઇઓ"), ("dpeo", "DPEO", "ડીપીઇઓ"));
 
-        if (await options.GetRoutingOfficeAsync(AreaType.Urban) is null)
-            await options.SetRoutingOfficeAsync(AreaType.Urban, "deo");
-        if (await options.GetRoutingOfficeAsync(AreaType.Rural) is null)
-            await options.SetRoutingOfficeAsync(AreaType.Rural, "dpeo");
+        if (await DapperConnection.QuerySingleOrDefaultAsync<string>(
+                "SELECT OfficeCode FROM OfficeRoutingRules WHERE AreaType = @AreaType", new { AreaType = AreaType.Urban }) is null)
+            await SetRoutingOfficeAsync(AreaType.Urban, "deo");
+        if (await DapperConnection.QuerySingleOrDefaultAsync<string>(
+                "SELECT OfficeCode FROM OfficeRoutingRules WHERE AreaType = @AreaType", new { AreaType = AreaType.Rural }) is null)
+            await SetRoutingOfficeAsync(AreaType.Rural, "dpeo");
 
-        await EnsureUserAsync(users, hasher, "admin@demo.in", "Admin@123", "Administrator (Demo)", AppRole.Admin, null, null);
-        await EnsureUserAsync(users, hasher, "headoffice@demo.in", "Head@123", "Director of Primary Education (Demo)", AppRole.HeadOffice, null, null);
-        await EnsureUserAsync(users, hasher, "officer@demo.in", "Officer@123", "District Education Officer (Demo)", AppRole.Officer, null, null);
-        await EnsureUserAsync(users, hasher, "applicant@demo.in", "Applicant@123", "Rameshbhai Patel", AppRole.Applicant, null, null);
+        await EnsureUserAsync(hasher, "admin@demo.in", "Admin@123", "Administrator (Demo)", AppRole.Admin, null, null);
+        await EnsureUserAsync(hasher, "headoffice@demo.in", "Head@123", "Director of Primary Education (Demo)", AppRole.HeadOffice, null, null);
+        await EnsureUserAsync(hasher, "officer@demo.in", "Officer@123", "District Education Officer (Demo)", AppRole.Officer, null, null);
+        await EnsureUserAsync(hasher, "applicant@demo.in", "Applicant@123", "Rameshbhai Patel", AppRole.Applicant, null, null);
     }
 
-    private static async Task EnsureUserAsync(UserRepository users, PasswordHasher<UserModel> hasher, string email, string password,
+    private static Task SetRoutingOfficeAsync(AreaType areaType, string officeCode) => DapperConnection.ExecuteAsync(
+        @"INSERT INTO OfficeRoutingRules (AreaType, OfficeCode) VALUES (@AreaType, @OfficeCode)
+          ON DUPLICATE KEY UPDATE OfficeCode = @OfficeCode",
+        new { AreaType = areaType, OfficeCode = officeCode });
+
+    private static async Task EnsureUserAsync(PasswordHasher<UserModel> hasher, string email, string password,
         string fullName, AppRole role, Guid? districtId, string? officeCode)
     {
-        if (await users.GetByEmailAsync(email) is not null) return;
+        var exists = await DapperConnection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM AspNetUsers WHERE NormalizedEmail = @Email", new { Email = email.ToUpperInvariant() }) > 0;
+        if (exists) return;
 
         var user = new UserModel
         {
@@ -133,6 +151,13 @@ public static class DevSeeder
             CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = hasher.HashPassword(user, password);
-        await users.InsertAsync(user);
+
+        await DapperConnection.ExecuteAsync(
+            @"INSERT INTO AspNetUsers
+                (Id, FullName, Email, NormalizedEmail, UserName, NormalizedUserName, PasswordHash,
+                 EmailConfirmed, Role, DistrictId, OfficeCode, CreatedAt)
+              VALUES
+                (@Id, @FullName, @Email, @NormalizedEmail, @UserName, @NormalizedUserName, @PasswordHash,
+                 @EmailConfirmed, @Role, @DistrictId, @OfficeCode, @CreatedAt)", user);
     }
 }

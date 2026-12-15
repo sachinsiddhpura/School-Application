@@ -5,7 +5,6 @@ using MySqlConnector;
 using SchoolApp.Common;
 using SchoolApp.Common.Storage;
 using SchoolApp.IService;
-using SchoolApp.MYSQL;
 using SchoolApp.Service;
 using SchoolApp.Web.Auth;
 using SchoolApp.Web.Seed;
@@ -16,7 +15,7 @@ var rawConnectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Missing ConnectionStrings:Default");
 // GuidFormat=Char36 matches how the schema stores Guid columns (char(36) text - the same format
 // EF Core/Pomelo used before this restructuring) - without it MySqlConnector would read/write
-// Guids as raw binary and every query in SchoolApp.MYSQL would silently return nothing.
+// Guids as raw binary and every query in SchoolApp.Service would silently return nothing.
 var mysqlConnectionString = new MySqlConnectionStringBuilder(rawConnectionString) { GuidFormat = MySqlGuidFormat.Char36 }.ConnectionString;
 DapperConnection.ConnectionString = mysqlConnectionString;
 ErrorLogger.LogDirectory = Path.Combine(builder.Environment.ContentRootPath, "logs");
@@ -36,22 +35,13 @@ else
     builder.Services.AddSingleton<IDocumentStorageService>(sp => sp.GetRequiredService<LocalFileDocumentStorageService>());
 }
 
-// ---------- data access (SchoolApp.MYSQL) ----------
-builder.Services.AddScoped<UserRepository>();
-builder.Services.AddScoped<LocationRepository>();
-builder.Services.AddScoped<MasterOptionRepository>();
-builder.Services.AddScoped<ApplicationRepository>();
-builder.Services.AddScoped<DocumentRepository>();
-builder.Services.AddScoped<PaymentRepository>();
-builder.Services.AddScoped<DecisionRepository>();
-builder.Services.AddScoped<AppealRepository>();
-builder.Services.AddScoped<TransferRepository>();
-builder.Services.AddScoped<HistoryRepository>();
-
 // ---------- business logic (SchoolApp.Service) ----------
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IMasterService, MasterService>();
+builder.Services.AddScoped<IMasterOptionService, MasterOptionService>();
+builder.Services.AddScoped<IDistrictMasterService, DistrictMasterService>();
+builder.Services.AddScoped<ITalukaMasterService, TalukaMasterService>();
+builder.Services.AddScoped<IVillageMasterService, VillageMasterService>();
 builder.Services.AddScoped<IApplicationService, ApplicationService>();
 builder.Services.AddScoped<IFileService, FileService>();
 

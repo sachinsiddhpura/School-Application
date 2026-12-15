@@ -4,7 +4,6 @@ using SchoolApp.IService;
 using SchoolApp.Model.Dtos;
 using SchoolApp.Model.Master;
 using SchoolApp.Model.Service;
-using SchoolApp.MYSQL;
 
 namespace SchoolApp.Service;
 
@@ -17,26 +16,26 @@ namespace SchoolApp.Service;
 /// </summary>
 public class UserService : IUserService
 {
-    private readonly UserRepository _users;
-    private readonly LocationRepository _locations;
-    private readonly MasterOptionRepository _options;
-    private readonly ApplicationRepository _applications;
-    private readonly DecisionRepository _decisions;
+    private readonly IMasterOptionService _options;
+    private readonly IDistrictMasterService _districts;
+    private readonly IApplicationService _applications;
     private readonly PasswordHasher<UserModel> _hasher = new();
 
-    public UserService(UserRepository users, LocationRepository locations, MasterOptionRepository options,
-        ApplicationRepository applications, DecisionRepository decisions)
+    private const string Columns = @"Id, FullName, Email, NormalizedEmail, UserName, NormalizedUserName,
+        PasswordHash, PhoneNumber, PhoneNumberConfirmed, EmailConfirmed, TwoFactorEnabled,
+        LockoutEnabled, LockoutEnd, AccessFailedCount, ConcurrencyStamp, SecurityStamp,
+        Role, DistrictId, OfficeCode, CreatedAt";
+
+    public UserService(IMasterOptionService options, IDistrictMasterService districts, IApplicationService applications)
     {
-        _users = users;
-        _locations = locations;
         _options = options;
+        _districts = districts;
         _applications = applications;
-        _decisions = decisions;
     }
 
     public async Task<List<UserDto>> ListAsync()
     {
-        var users = await _users.ListAllAsync();
+        var users = await DapperConnection.QueryAsync<UserModel>($"SELECT {Columns} FROM AspNetUsers ORDER BY Role, FullName");
         var result = new List<UserDto>();
         foreach (var u in users) result.Add(await ToDtoAsync(u));
         return result;
@@ -55,7 +54,7 @@ public class UserService : IUserService
             officeCode = await _options.GetActiveCodeAsync(MasterOptionType.Office, req.Office!);
             if (officeCode is null) return ServiceResult<UserDto>.Fail(ServiceErrorKind.BadRequest, "Unknown office.");
         }
-        if (await _users.GetByEmailAsync(req.Email) is not null)
+        if (await GetByEmailAsync(req.Email) is not null)
             return ServiceResult<UserDto>.Fail(ServiceErrorKind.Conflict, "An account with this email already exists.");
 
         var user = new UserModel
@@ -73,13 +72,19 @@ public class UserService : IUserService
             CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = _hasher.HashPassword(user, req.Password);
-        await _users.InsertAsync(user);
+        await DapperConnection.ExecuteAsync(
+            @"INSERT INTO AspNetUsers
+                (Id, FullName, Email, NormalizedEmail, UserName, NormalizedUserName, PasswordHash,
+                 EmailConfirmed, Role, DistrictId, OfficeCode, CreatedAt)
+              VALUES
+                (@Id, @FullName, @Email, @NormalizedEmail, @UserName, @NormalizedUserName, @PasswordHash,
+                 @EmailConfirmed, @Role, @DistrictId, @OfficeCode, @CreatedAt)", user);
         return ServiceResult<UserDto>.Ok(await ToDtoAsync(user));
     }
 
     public async Task<ServiceResult<object?>> UpdateAsync(Guid id, UpdateStaffUserRequest req)
     {
-        var user = await _users.GetByIdAsync(id);
+        var user = await GetByIdAsync(id);
         if (user is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         if (req.Role == AppRole.Applicant)
             return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "This endpoint manages staff accounts only.");
@@ -93,26 +98,32 @@ public class UserService : IUserService
             if (officeCode is null) return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "Unknown office.");
         }
 
-        await _users.UpdateProfileAsync(id, req.FullName, req.Role, req.Role == AppRole.Officer ? req.DistrictId : null, officeCode);
+        await DapperConnection.ExecuteAsync(
+            "UPDATE AspNetUsers SET FullName = @FullName, Role = @Role, DistrictId = @DistrictId, OfficeCode = @OfficeCode WHERE Id = @Id",
+            new { Id = id, req.FullName, req.Role, DistrictId = req.Role == AppRole.Officer ? req.DistrictId : null, OfficeCode = officeCode });
         return ServiceResult.Ok();
     }
 
     public async Task<ServiceResult<object?>> ResetPasswordAsync(Guid id, ResetPasswordRequest req)
     {
-        var user = await _users.GetByIdAsync(id);
+        var user = await GetByIdAsync(id);
         if (user is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
         var hash = _hasher.HashPassword(user, req.NewPassword);
-        await _users.UpdatePasswordAsync(id, hash);
+        await DapperConnection.ExecuteAsync(
+            "UPDATE AspNetUsers SET PasswordHash = @PasswordHash, SecurityStamp = @Stamp WHERE Id = @Id",
+            new { Id = id, PasswordHash = hash, Stamp = Guid.NewGuid().ToString("N") });
         return ServiceResult.Ok();
     }
 
     public async Task<ServiceResult<UserDto>> ToggleLockAsync(Guid id)
     {
-        var user = await _users.GetByIdAsync(id);
+        var user = await GetByIdAsync(id);
         if (user is null) return ServiceResult<UserDto>.Fail(ServiceErrorKind.NotFound, "Not found.");
         var locked = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow;
         var newEnd = locked ? (DateTime?)null : DateTime.MaxValue;
-        await _users.UpdateLockoutAsync(id, newEnd, user.AccessFailedCount);
+        await DapperConnection.ExecuteAsync(
+            "UPDATE AspNetUsers SET LockoutEnd = @LockoutEnd, AccessFailedCount = @AccessFailedCount WHERE Id = @Id",
+            new { Id = id, LockoutEnd = newEnd, user.AccessFailedCount });
         user.LockoutEnd = newEnd;
         return ServiceResult<UserDto>.Ok(await ToDtoAsync(user));
     }
@@ -126,23 +137,30 @@ public class UserService : IUserService
     public async Task<ServiceResult<object?>> DeleteAsync(Guid id, Guid requestingUserId)
     {
         if (id == requestingUserId) return ServiceResult<object?>.Fail(ServiceErrorKind.BadRequest, "You can't delete your own account.");
-        var user = await _users.GetByIdAsync(id);
+        var user = await GetByIdAsync(id);
         if (user is null) return ServiceResult<object?>.Fail(ServiceErrorKind.NotFound, "Not found.");
 
         if (await _applications.AnyByApplicantAsync(id))
             return ServiceResult<object?>.Fail(ServiceErrorKind.Conflict, "This account has submitted applications and can't be deleted; disable it instead.");
-        if (await _decisions.AnyDecidedByAsync(id))
+        if (await _applications.AnyDecidedByAsync(id))
             return ServiceResult<object?>.Fail(ServiceErrorKind.Conflict, "This account has decided applications and can't be deleted; disable it instead.");
 
-        await _users.DeleteAsync(id);
+        await DapperConnection.ExecuteAsync("DELETE FROM AspNetUsers WHERE Id = @Id", new { Id = id });
         return ServiceResult.Ok();
     }
 
     private async Task<UserDto> ToDtoAsync(UserModel u)
     {
-        District? district = u.DistrictId is null ? null : await _locations.GetDistrictAsync(u.DistrictId.Value);
+        var district = u.DistrictId is null ? null : await _districts.GetAsync(u.DistrictId.Value);
         var locked = u.LockoutEnd.HasValue && u.LockoutEnd.Value > DateTime.UtcNow;
         return new UserDto(u.Id, u.FullName, u.Email ?? "", u.PhoneNumber, u.Role, u.DistrictId, district?.NameEn,
             u.OfficeCode, locked, u.CreatedAt);
     }
+
+    private Task<UserModel?> GetByIdAsync(Guid id)
+        => DapperConnection.QuerySingleOrDefaultAsync<UserModel>($"SELECT {Columns} FROM AspNetUsers WHERE Id = @Id", new { Id = id });
+
+    private Task<UserModel?> GetByEmailAsync(string email)
+        => DapperConnection.QuerySingleOrDefaultAsync<UserModel>(
+            $"SELECT {Columns} FROM AspNetUsers WHERE NormalizedEmail = @Email", new { Email = email.ToUpperInvariant() });
 }

@@ -4,7 +4,7 @@ using MySqlConnector;
 namespace SchoolApp.Common;
 
 /// <summary>
-/// Thin Dapper/MySqlConnector wrapper used by every SchoolApp.MYSQL repository - the MySQL
+/// Thin Dapper/MySqlConnector wrapper used by every SchoolApp.Service class - the MySQL
 /// equivalent of the GMRCMetro reference project's GMRC.Common.DapperConnection, adapted to call
 /// inline parameterized SQL text (CommandType.Text) instead of pre-existing stored procedures,
 /// since this database has none (see the restructuring plan's "data access style" decision).
