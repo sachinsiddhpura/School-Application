@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using MySqlConnector;
 using SchoolApp.Common;
 using SchoolApp.Common.Storage;
@@ -19,6 +20,11 @@ var rawConnectionString = builder.Configuration.GetConnectionString("Default")
 var mysqlConnectionString = new MySqlConnectionStringBuilder(rawConnectionString) { GuidFormat = MySqlGuidFormat.Char36 }.ConnectionString;
 DapperConnection.ConnectionString = mysqlConnectionString;
 ErrorLogger.LogDirectory = Path.Combine(builder.Environment.ContentRootPath, "logs");
+
+// IIS sub-application support (e.g. hosted at /SchoolApp instead of the site root) - see
+// PathBase's comment in appsettings.json. Must be read before AddSession below, since the
+// session cookie has to be scoped to the same path the app is actually served from.
+var pathBase = builder.Configuration["PathBase"]?.TrimEnd('/') ?? "";
 
 builder.Services.Configure<LocalFileStorageOptions>(builder.Configuration.GetSection("DocumentStorage"));
 builder.Services.Configure<S3DocumentStorageOptions>(builder.Configuration.GetSection("DocumentStorage"));
@@ -52,6 +58,24 @@ builder.Services.AddSession(o =>
     o.IdleTimeout = TimeSpan.FromHours(8);
     o.Cookie.HttpOnly = true;
     o.Cookie.IsEssential = true;
+    if (pathBase != "")
+    {
+        o.Cookie.Path = pathBase;
+    }
+});
+
+// Trust X-Forwarded-For/-Proto from whatever sits in front of Kestrel (IIS's ASP.NET Core Module
+// in out-of-process mode, or any other reverse proxy) so RemoteIpAddress/Scheme reflect the real
+// client instead of the proxy - the "auth" rate limiter above partitions by RemoteIpAddress, so
+// without this every request would look like it came from the proxy and share one bucket.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // IIS/the reverse proxy runs on the same host, not through an untrusted network hop, so the
+    // default "only trust loopback" restriction would drop its headers - clear it instead of
+    // trying to enumerate the proxy's address up front.
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
 });
 
 builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
@@ -87,6 +111,13 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+// Must run before anything that reads the scheme/client IP (rate limiting, auth, logging).
+app.UseForwardedHeaders();
+if (pathBase != "")
+{
+    app.UsePathBase(pathBase);
+}
 
 // CREATE TABLE IF NOT EXISTS for every table (see Seed/schema.sql), then the same demo data as
 // before - the Dapper/raw-SQL replacement for EF Core's db.Database.Migrate() + DevSeeder.
